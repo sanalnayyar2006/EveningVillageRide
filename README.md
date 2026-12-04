@@ -68,3 +68,5 @@ After changing the screenshot, regenerate tree positions from its canopy:
 ```
 python3 scripts/map/extract_canopy.py
 ```
+
+Testing slisbot app
