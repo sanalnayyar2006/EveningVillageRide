@@ -45,13 +45,17 @@ export function createAnimals(): Animal[] {
     // Two cows grazing the open ground west of the village.
     animal("cow", "#f1ebe0", [graze(px(330, 455), 9)]),
     animal("cow", "#9a6a44", [graze(px(318, 470), 8)]),
-    // One cow that takes her time crossing the highway, back and forth all evening.
-    animal("cow", "#e8e0d2", [
-      graze(NORTH_VERGE, 3.5, 35),
-      { kind: "walk", path: [SOUTH_VERGE], speed: 0.4, activity: "walk" },
-      graze(SOUTH_VERGE, 3.5, 35),
-      { kind: "walk", path: [NORTH_VERGE], speed: 0.4, activity: "walk" },
-    ]),
+    // One cow that takes her time crossing the highway, back and forth all evening:
+    // the photo list wants her mid-crossing.
+    {
+      ...animal("cow", "#e8e0d2", [
+        graze(NORTH_VERGE, 3.5, 35),
+        { kind: "walk", path: [SOUTH_VERGE], speed: 0.4, activity: "walk" },
+        graze(SOUTH_VERGE, 3.5, 35),
+        { kind: "walk", path: [NORTH_VERGE], speed: 0.4, activity: "walk" },
+      ]),
+      photo: { moment: "highwayCow", during: "walk" },
+    },
     // Resting near the banyan, getting up now and then for a mouthful.
     animal(
       "cow",
@@ -62,9 +66,10 @@ export function createAnimals(): Animal[] {
     ),
 
     // The goatherd's small flock in the orchard.
-    ...["#f4efe6", "#2a2522", "#8a5a3a", "#f4efe6", "#5a4030"].map((coat, i) =>
-      animal("goat", coat, [graze(px(858 + (i % 2) * 14, 460 + i * 6), 8)]),
-    ),
+    ...["#f4efe6", "#2a2522", "#8a5a3a", "#f4efe6", "#5a4030"].map((coat, i): Animal => ({
+      ...animal("goat", coat, [graze(px(858 + (i % 2) * 14, 460 + i * 6), 8)]),
+      photo: { moment: "goats" },
+    })),
 
     // Dogs doze at their usual spots; Animals.tsx wakes them when a bike passes.
     animal("dog", "#c8955a", [{ kind: "stay", seconds: 999, activity: "lie" }], px(666, 642), 2),

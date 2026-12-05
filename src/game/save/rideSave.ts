@@ -1,17 +1,23 @@
 import { ambient } from "@/game/ambient/ambientState";
+import { eveningOn, isEveningKind, type EveningKind } from "@/game/evening/evenings";
 import { SPAWN } from "@/game/world/data/layout";
 import { useBikeStore } from "@/store/bikeStore";
+import { useEveningStore } from "@/store/eveningStore";
+import { useGuideStore } from "@/store/guideStore";
 
 /**
  * The ride in progress, kept in localStorage so closing the tab doesn't lose
- * your place: where the bike is, how far the sun has set, and which places
- * you've already found. Photos are saved separately (photoDb).
+ * your place: where the bike is, what kind of evening it is and how far the
+ * sun has set, and which places you've already found. Photos are saved
+ * separately (photoDb).
  */
 export interface RideSave {
   x: number;
   z: number;
   heading: number;
   dayProgress: number;
+  /** Rides saved before evenings varied were all clear. */
+  evening?: EveningKind;
   discovered: string[];
   savedAt: string;
 }
@@ -29,6 +35,7 @@ function isRideSave(value: unknown): value is RideSave {
     typeof v.z === "number" &&
     typeof v.heading === "number" &&
     typeof v.dayProgress === "number" &&
+    (v.evening === undefined || isEveningKind(v.evening)) &&
     Array.isArray(v.discovered) &&
     typeof v.savedAt === "string"
   );
@@ -52,6 +59,7 @@ export function saveRide(): void {
     z: bike.z,
     heading: bike.heading,
     dayProgress: ambient.dayProgress,
+    evening: useEveningStore.getState().kind,
     discovered: [...discovered],
     savedAt: new Date().toISOString(),
   };
@@ -66,12 +74,18 @@ export function saveRide(): void {
 /** Put the world back where a saved ride left off. */
 export function resumeRide(ride: RideSave): void {
   ambient.dayProgress = ride.dayProgress;
+  useEveningStore.getState().setKind(ride.evening ?? "clear");
   discovered.clear();
   for (const id of ride.discovered) discovered.add(id);
   useBikeStore.getState().teleportTo(ride.x, ride.z, ride.heading);
 }
 
-/** Start again from the highway at golden hour. */
+/** Tonight's evening; a first ride is a clear one, while the guide shows you around. */
+export const eveningFor = (firstRide: boolean): EveningKind => (firstRide ? "clear" : eveningOn());
+
+const nextEvening = () => eveningFor(useGuideStore.getState().step !== null);
+
+/** Start again from the highway at golden hour, on tonight's evening. */
 export function startNewRide(): void {
   try {
     localStorage.removeItem(KEY);
@@ -79,6 +93,7 @@ export function startNewRide(): void {
     // Nothing saved, or storage unavailable: either way there's nothing to clear.
   }
   ambient.dayProgress = 0;
+  useEveningStore.getState().setKind(nextEvening());
   discovered.clear();
   useBikeStore.getState().teleportTo(SPAWN.x, SPAWN.z, SPAWN.heading);
 }

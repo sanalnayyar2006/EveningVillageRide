@@ -20,6 +20,8 @@ export interface GameEvents {
   "ambient:trainHorn": { position: Vec3Tuple };
   "ambient:gust": { seconds: number };
   "ambient:flyover": Record<string, never>;
+  /** A Diwali rocket bursting overhead. */
+  "ambient:firework": { position: Vec3Tuple };
 }
 
 type Handler<T> = (payload: T) => void;

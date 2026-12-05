@@ -7,6 +7,7 @@ import { useGameEvent } from "@/hooks/useGameEvent";
 import { events } from "@/game/core/events";
 import { FRAME_ORDER, MAX_DT } from "@/game/core/frameOrder";
 import { ambient } from "@/game/ambient/ambientState";
+import { provideSubjects, taggedSubjects } from "@/game/moments/subjects";
 import { useBikeStore } from "@/store/bikeStore";
 import { damp, mulberry32 } from "@/utils/math";
 import { faceTowards, glanceYaw, updateAgent } from "./brain";
@@ -44,6 +45,16 @@ export function Villagers() {
   const ball = useRef<Mesh>(null);
 
   useEffect(() => () => parts.dispose(), [parts]);
+
+  useEffect(() => {
+    const stops = [
+      provideSubjects("chai", () => taggedSubjects(villagers, "chai", 1.2, 0.9)),
+      provideSubjects("elder", () => taggedSubjects(villagers, "elder", 0.8, 0.9)),
+      // A child and bicycle together, a little smaller than a grown-up.
+      provideSubjects("kidsCycling", () => taggedSubjects(villagers, "kidsCycling", 0.8, 0.8)),
+    ];
+    return () => stops.forEach((stop) => stop());
+  }, [villagers]);
 
   useGameEvent("bike:bell", ({ position: [bx, , bz] }) => {
     for (const v of villagers) {

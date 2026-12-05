@@ -13,6 +13,7 @@ import {
   playBicycleBell,
   playBleat,
   playCheer,
+  playFirework,
   playMoo,
   playShutter,
   playTempleBell,
@@ -23,7 +24,15 @@ import {
 type Sound = (ctx: AudioContext, out: AudioNode) => void;
 
 /** How far (m) each sound carries. */
-const RANGE = { animal: 45, bell: 220, horn: 600, wings: 35, cheer: 80, bicycleBell: 40 };
+const RANGE = {
+  animal: 45,
+  bell: 220,
+  horn: 600,
+  wings: 35,
+  cheer: 80,
+  bicycleBell: 40,
+  firework: 400,
+};
 
 function playAt(position: Vec3Tuple, range: number, sound: Sound) {
   const output = audioEngine.spatialOutput(position, range);
@@ -58,6 +67,9 @@ export function AudioSystem() {
     playAt(position, RANGE.bell, playTempleBell),
   );
   useGameEvent("ambient:trainHorn", ({ position }) => playAt(position, RANGE.horn, playTrainHorn));
+  useGameEvent("ambient:firework", ({ position }) =>
+    playAt(position, RANGE.firework, playFirework),
+  );
   useGameEvent("life:bicycleBell", ({ position }) =>
     playAt(position, RANGE.bicycleBell, playBicycleBell),
   );

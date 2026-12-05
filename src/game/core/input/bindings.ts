@@ -12,7 +12,8 @@ export type Action =
   | "phone"
   | "shutter"
   | "exit"
-  | "gallery";
+  | "gallery"
+  | "filter";
 
 export const KEY_BINDINGS: Record<Action, readonly string[]> = {
   forward: ["KeyW", "ArrowUp"],
@@ -26,4 +27,5 @@ export const KEY_BINDINGS: Record<Action, readonly string[]> = {
   shutter: ["Space", "Enter"],
   exit: ["Escape"],
   gallery: ["KeyG"],
+  filter: ["KeyF"],
 };

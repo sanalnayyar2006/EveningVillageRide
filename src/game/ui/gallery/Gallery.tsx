@@ -3,12 +3,21 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { Kbd } from "@/components/Kbd";
+import { MOMENTS } from "@/game/moments/moments";
 import { useGalleryStore } from "@/store/galleryStore";
+import { totalStars, useJournalStore } from "@/store/journalStore";
 import { usePlayerStore } from "@/store/playerStore";
+import { Stars } from "../Stars";
 import { formatTaken } from "./photoFormat";
+import { PhotoList } from "./PhotoList";
 import { PhotoViewer } from "./PhotoViewer";
 
-/** The photo album. The ride is paused while it is open. */
+type View = "album" | "list";
+
+const TAB =
+  "font-display text-3xl transition-colors focus-visible:outline-2 focus-visible:outline-dusk-200";
+
+/** The photo album and the photo list. The ride is paused while it is open. */
 export function Gallery() {
   const open = usePlayerStore((s) => s.state === "viewingGallery");
   // Album only exists while open, so it starts fresh (back on the grid) every time.
@@ -18,6 +27,9 @@ export function Gallery() {
 function Album() {
   const photos = useGalleryStore((s) => s.photos);
   const remove = useGalleryStore((s) => s.remove);
+  const found = useJournalStore((s) => Object.keys(s.best).length);
+  const stars = useJournalStore(totalStars);
+  const [view, setView] = useState<View>("album");
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const index = photos.findIndex((p) => p.id === selectedId);
@@ -62,9 +74,26 @@ function Album() {
       <div className="flex h-full flex-col p-8">
         <header className="mb-6 flex items-baseline justify-between">
           <div>
-            <h2 className="font-display text-3xl">Album</h2>
-            <p className="text-sm text-dusk-100/70">
-              {photos.length === 1 ? "1 photo" : `${photos.length} photos`}
+            <div className="flex items-baseline gap-5" role="tablist" aria-label="Album view">
+              {(["album", "list"] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  role="tab"
+                  aria-selected={view === tab}
+                  className={`${TAB} ${view === tab ? "text-dusk-50" : "text-dusk-50/40 hover:text-dusk-50/70"}`}
+                  onClick={() => setView(tab)}
+                >
+                  {tab === "album" ? "Album" : "Photo list"}
+                </button>
+              ))}
+            </div>
+            <p className="text-sm text-dusk-100/70 tabular-nums">
+              {view === "album"
+                ? photos.length === 1
+                  ? "1 photo"
+                  : `${photos.length} photos`
+                : `${found} of ${MOMENTS.length} moments found · ${stars} of ${MOMENTS.length * 3} stars`}
             </p>
           </div>
           <button
@@ -76,7 +105,9 @@ function Album() {
           </button>
         </header>
 
-        {photos.length === 0 ? (
+        {view === "list" ? (
+          <PhotoList onOpenPhoto={setSelectedId} />
+        ) : photos.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center text-dusk-100/80">
             <p className="font-display text-xl">No photos yet</p>
             <p className="flex items-center gap-1.5 text-sm">
@@ -97,7 +128,12 @@ function Album() {
                     alt={photo.place}
                     className="aspect-video w-full rounded-md object-cover shadow-lg transition-transform group-hover:scale-[1.02]"
                   />
-                  <span className="mt-1.5 block text-sm">{photo.place}</span>
+                  <span className="mt-1.5 flex items-center justify-between gap-2 text-sm">
+                    {photo.place}
+                    {photo.moments?.length ? (
+                      <Stars stars={Math.max(...photo.moments.map((m) => m.stars))} />
+                    ) : null}
+                  </span>
                   <span className="block text-xs text-dusk-100/60">
                     {formatTaken(photo.takenAt)}
                   </span>

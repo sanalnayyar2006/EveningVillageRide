@@ -1,6 +1,14 @@
 import { InstancedMesh, Mesh, type Object3D, type Scene, type WebGLRenderer } from "three";
 import { useBikeStore } from "@/store/bikeStore";
 import { ambient } from "@/game/ambient/ambientState";
+import { EVENINGS, type EveningKind } from "@/game/evening/evenings";
+import { dailyMoment } from "@/game/moments/daily";
+import type { MomentId } from "@/game/moments/moments";
+import { subjectsOf } from "@/game/moments/subjects";
+import { useEveningStore } from "@/store/eveningStore";
+import { useGuideStore } from "@/store/guideStore";
+import { useJournalStore } from "@/store/journalStore";
+import { useWardrobeStore } from "@/store/wardrobeStore";
 import { useGalleryStore } from "@/store/galleryStore";
 import { useGameStore } from "@/store/gameStore";
 import { usePhotoStore } from "@/store/photoStore";
@@ -42,6 +50,18 @@ export function installDebugHandle(): void {
     game: useGameStore,
     photo: usePhotoStore,
     gallery: useGalleryStore,
+    journal: useJournalStore,
+    wardrobe: useWardrobeStore,
+    guide: useGuideStore,
+    /** Switch tonight's weather or festival, e.g. `__evr.evening("diwali")`. */
+    evening: (kind?: EveningKind) => {
+      if (kind && kind in EVENINGS) useEveningStore.getState().setKind(kind);
+      return useEveningStore.getState().kind;
+    },
+    /** Today's featured photo. */
+    daily: dailyMoment,
+    /** Where a photo-list moment's subjects are, e.g. `__evr.subjects("train")`. */
+    subjects: (id: MomentId) => subjectsOf(id, { x: 0, y: 0, z: 0 }),
     /** Mutable evening state; e.g. `__evr.ambient.dayProgress = 0.9` jumps to dusk. */
     ambient,
     renderStats,

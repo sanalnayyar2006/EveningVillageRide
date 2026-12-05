@@ -2,6 +2,8 @@
 
 import { useMemo } from "react";
 import { BufferAttribute, Color, CylinderGeometry, DoubleSide, MeshBasicMaterial } from "three";
+import { EVENINGS } from "@/game/evening/evenings";
+import { useEveningStore } from "@/store/eveningStore";
 import { smoothstep } from "@/utils/math";
 
 /**
@@ -47,6 +49,8 @@ function buildRing(ring: (typeof RINGS)[number]) {
 }
 
 export function Horizon() {
+  // Unfogged, the hills would stand out sharp through a whiteout.
+  const hidden = useEveningStore((s) => EVENINGS[s.kind].look.whiteout === true);
   const rings = useMemo(
     () =>
       RINGS.map((ring) => ({
@@ -60,7 +64,13 @@ export function Horizon() {
   return (
     <>
       {rings.map((ring, i) => (
-        <mesh key={i} geometry={ring.geometry} material={ring.material} renderOrder={-1} />
+        <mesh
+          key={i}
+          geometry={ring.geometry}
+          material={ring.material}
+          renderOrder={-1}
+          visible={!hidden}
+        />
       ))}
     </>
   );

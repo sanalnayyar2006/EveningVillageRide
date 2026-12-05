@@ -2,27 +2,41 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
-import { loadRide, resumeRide, startNewRide, type RideSave } from "@/game/save/rideSave";
+import { EVENINGS } from "@/game/evening/evenings";
+import {
+  eveningFor,
+  loadRide,
+  resumeRide,
+  startNewRide,
+  type RideSave,
+} from "@/game/save/rideSave";
 import { DEFAULT_PLACE, landmarkAt } from "@/game/world/data/landmarks";
 import { useGameStore } from "@/store/gameStore";
+import { useGuideStore } from "@/store/guideStore";
+import { DailyLine } from "./DailyLine";
 import { MenuButton } from "./MenuButton";
 import { SettingsPanel } from "./SettingsPanel";
+import { WardrobePanel } from "./WardrobePanel";
 
-/** "the Temple, at sunset": where and when a saved ride left off. */
+/** "Hill Temple, at sunset · Diwali": where and when a saved ride left off. */
 function describeRide(ride: RideSave): string {
   const place = landmarkAt(ride.x, ride.z)?.name ?? DEFAULT_PLACE;
   const light =
     ride.dayProgress < 0.35 ? "golden hour" : ride.dayProgress < 0.75 ? "sunset" : "dusk";
-  return `${place}, at ${light}`;
+  const evening =
+    ride.evening && ride.evening !== "clear" ? ` · ${EVENINGS[ride.evening].title}` : "";
+  return `${place}, at ${light}${evening}`;
 }
 
 /** The first thing you see once the village has loaded, with the scene softly behind it. */
 export function TitleScreen() {
   const visible = useGameStore((s) => s.phase === "title");
   const setPhase = useGameStore((s) => s.setPhase);
-  const [view, setView] = useState<"main" | "settings">("main");
+  const [view, setView] = useState<"main" | "settings" | "wardrobe">("main");
   // Read once on mount: the save only changes while riding, after this screen has gone.
   const [saved] = useState(loadRide);
+  const firstRide = useGuideStore((s) => s.step !== null);
+  const tonight = EVENINGS[eveningFor(firstRide)];
 
   const begin = (resume: boolean) => {
     if (resume && saved) resumeRide(saved);
@@ -51,6 +65,8 @@ export function TitleScreen() {
         >
           {view === "settings" ? (
             <SettingsPanel onBack={() => setView("main")} />
+          ) : view === "wardrobe" ? (
+            <WardrobePanel onBack={() => setView("main")} />
           ) : (
             <div className="w-full max-w-sm">
               <h1 className="font-display text-5xl leading-tight">Evening Village Ride</h1>
@@ -58,7 +74,15 @@ export function TitleScreen() {
                 A slow bicycle ride through a Kangra village as the sun goes down. Take your time,
                 and take a few photos.
               </p>
-              <div className="mt-10 space-y-3">
+              <div className="mt-8 space-y-4">
+                <div>
+                  <p className="text-xs uppercase tracking-widest text-dusk-100/60">Tonight</p>
+                  <p className="mt-0.5">{tonight.title}</p>
+                  <p className="text-sm text-dusk-100/70">{tonight.blurb}</p>
+                </div>
+                <DailyLine />
+              </div>
+              <div className="mt-8 space-y-3">
                 {saved && (
                   <MenuButton primary onClick={() => begin(true)} hint={describeRide(saved)}>
                     Continue the ride
@@ -67,6 +91,7 @@ export function TitleScreen() {
                 <MenuButton primary={!saved} onClick={() => begin(false)}>
                   {saved ? "Start a new ride" : "Start riding"}
                 </MenuButton>
+                <MenuButton onClick={() => setView("wardrobe")}>Bike &amp; camera</MenuButton>
                 <MenuButton onClick={() => setView("settings")}>Settings</MenuButton>
               </div>
               <p className="mt-8 text-xs text-dusk-100/60">Press Enter to start</p>

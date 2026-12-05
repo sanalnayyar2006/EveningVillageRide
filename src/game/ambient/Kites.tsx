@@ -1,9 +1,10 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { BufferAttribute, BufferGeometry, DoubleSide, type Mesh } from "three";
 import { KITE_FLYERS } from "@/game/life/data/villagers";
+import { provideSubjects } from "@/game/moments/subjects";
 import { heightAt } from "@/game/world/terrain";
 import { ambient, windStrength } from "./ambientState";
 
@@ -39,6 +40,16 @@ export function Kites() {
     [],
   );
   const kites = useRef<(Mesh | null)[]>([]);
+
+  useEffect(
+    () =>
+      provideSubjects("kites", () =>
+        kites.current.flatMap((mesh) =>
+          mesh ? [{ x: mesh.position.x, y: mesh.position.y, z: mesh.position.z, radius: 0.7 }] : [],
+        ),
+      ),
+    [],
+  );
 
   useFrame(() => {
     const t = ambient.time;

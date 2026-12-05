@@ -1,4 +1,5 @@
 import { angleDelta, damp } from "@/utils/math";
+import type { MomentId } from "@/game/moments/moments";
 import type { Point } from "@/game/world/data/mapSource";
 
 /**
@@ -43,6 +44,13 @@ export interface Agent<Activity extends string> {
   held: Activity | null;
   /** A one-off look at the bike: seconds left, and whether it can happen again. */
   glance: { left: number; armed: boolean };
+  /** Set on agents the photo list asks for: which moment they are, and only while doing what. */
+  photo?: PhotoRole<Activity>;
+}
+
+export interface PhotoRole<Activity extends string> {
+  moment: MomentId;
+  during?: Activity;
 }
 
 export function createAgent<Activity extends string>(

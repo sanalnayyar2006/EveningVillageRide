@@ -1,5 +1,8 @@
 import { create } from "zustand";
+import type { MomentScore } from "@/game/moments/judge";
+import type { MomentId } from "@/game/moments/moments";
 import { PHOTO_CONFIG } from "@/game/photography/photoConfig";
+import type { Progress } from "./journalStore";
 
 /** Photo mode's per-frame state, mutated in place like the bike telemetry. */
 export interface PhotoRig {
@@ -23,12 +26,19 @@ export interface PhotoHud {
   focus: number | null;
   /** Landmark name the photo will be tagged with. */
   place: string;
+  /** The photo-list moment in view, if any, and what would make it a better shot. */
+  subject: string | null;
+  tip: string | null;
 }
 
 /** The last shot taken, for the flash and freeze-frame effect. */
 export interface LastShot {
   id: string;
   url: string;
+  /** The best moment it caught, what that did to the photo list, and any others it moved on. */
+  moment: { score: MomentScore; progress: Progress; also: MomentId[] } | null;
+  /** True if this shot was today's daily photo, done for the first time. */
+  daily: boolean;
 }
 
 interface PhotoStore {
@@ -43,7 +53,7 @@ interface PhotoStore {
 
 export const usePhotoStore = create<PhotoStore>()((set, get) => ({
   rig: { raise: 0, closing: false, yaw: 0, pitch: 0, fov: PHOTO_CONFIG.fov.default },
-  hud: { ready: false, zoom: 1, focus: null, place: "" },
+  hud: { ready: false, zoom: 1, focus: null, place: "", subject: null, tip: null },
   lastShot: null,
   resetRig: () =>
     Object.assign(get().rig, {

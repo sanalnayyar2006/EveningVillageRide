@@ -6,6 +6,7 @@ import { MARKET_STALLS, SUBSTATION, TEMPLE } from "@/game/world/data/structures"
 import type { Point } from "@/game/world/data/mapSource";
 import { heightAt } from "@/game/world/terrain";
 import type { BikeTelemetry } from "@/store/bikeStore";
+import { eveningKind } from "@/store/eveningStore";
 import { smoothstep } from "@/utils/math";
 import { audioEngine } from "./AudioEngine";
 import {
@@ -13,6 +14,7 @@ import {
   startGravel,
   startHum,
   startMurmur,
+  startRain,
   startTempleDrone,
   startTraffic,
   startTyres,
@@ -79,13 +81,14 @@ interface Bed {
 }
 
 /**
- * Every continuous sound: wind and crickets, the bike's tyres and freewheel,
+ * Every continuous sound: wind, rain and crickets, the bike's tyres and freewheel,
  * and the places you ride past. Created once audio is unlocked, then nudged
  * a few times a second to follow the bike, the listener and the evening.
  */
 export class Soundscape {
   private readonly wind: GainNode;
   private readonly insects: GainNode;
+  private readonly rain: GainNode;
   private readonly tyres: GainNode;
   private readonly tyreTone: BiquadFilterNode;
   private readonly gravel: GainNode;
@@ -99,6 +102,8 @@ export class Soundscape {
   ) {
     this.wind = startLoop(ctx, out, "wind");
     this.insects = startLoop(ctx, out, "insects");
+    this.rain = this.silentGain(out);
+    startRain(ctx, this.rain);
     this.tyres = this.silentGain(out);
     this.tyreTone = startTyres(ctx, this.tyres);
     this.gravel = this.silentGain(out);
@@ -121,6 +126,7 @@ export class Soundscape {
 
     glide(this.wind.gain, 0.04 + windStrength() * 0.22, 0.5);
     glide(this.insects.gain, smoothstep(0.35, 0.9, ambient.dayProgress) * 0.05, 1);
+    glide(this.rain.gain, eveningKind() === "drizzle" ? 0.09 : 0, 2);
 
     // Tyres roar louder and brighter with speed; dirt lanes add a crunch.
     const speed = Math.abs(bike.speed);

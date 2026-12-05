@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import type { BufferGeometry, Group } from "three";
 import { events } from "@/game/core/events";
+import { provideSubjects } from "@/game/moments/subjects";
 import { MAX_DT } from "@/game/core/frameOrder";
 import { GeometryBatch } from "@/game/world/batch";
 import { RAILWAY } from "@/game/world/data/layout";
@@ -113,6 +114,18 @@ export function Train() {
       }
     },
     [track, loco, coach],
+  );
+
+  // For the photo list: the engine and first coach, while a train is passing.
+  useEffect(
+    () =>
+      provideSubjects("train", () => {
+        const engine = cars.current[0];
+        if (state.travelled === null || !engine) return [];
+        const { x, y, z } = engine.position;
+        return [{ x, y: y + 1.6, z, radius: 4 }];
+      }),
+    [state],
   );
 
   useFrame((_, frameDelta) => {

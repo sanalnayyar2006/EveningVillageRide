@@ -1,11 +1,13 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { CylinderGeometry, Group, Mesh, Quaternion, Vector3, type Material } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Merged } from "@/game/core/Merged";
+import { bikeById } from "@/game/unlocks/unlocks";
 import { useBikeStore } from "@/store/bikeStore";
+import { useWardrobeStore } from "@/store/wardrobeStore";
 import { BIKE_CONFIG } from "./bikeConfig";
 import { BIKE_POINTS, GRIP_LOCAL, HEAD_ANGLE } from "./bikeGeometry";
 import { BIKE_MATERIALS as mat } from "./bikeMaterials";
@@ -128,8 +130,55 @@ const CHAIN_GUARD_TILT = Math.atan2(
   P.bottomBracket.z - P.rearAxle.z,
 );
 
-/** A classic black roadster with its rider, posed every frame from the bike store. */
+/** A wicker basket on the handlebars, in steering-assembly space but standing upright. */
+function Basket() {
+  const w = 0.36;
+  const h = 0.22;
+  const d = 0.26;
+  const t = 0.012;
+  return (
+    <group position={[0, 0.09, 0.26]} rotation-x={HEAD_ANGLE}>
+      <mesh castShadow material={mat.wicker} position={[0, -h / 2, 0]}>
+        <boxGeometry args={[w, t, d]} />
+      </mesh>
+      {[1, -1].map((side) => (
+        <group key={side}>
+          <mesh castShadow material={mat.wicker} position={[(side * w) / 2, 0, 0]}>
+            <boxGeometry args={[t, h, d]} />
+          </mesh>
+          <mesh castShadow material={mat.wicker} position={[0, 0, (side * d) / 2]}>
+            <boxGeometry args={[w, h, t]} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/** Two milk cans hanging either side of the rear carrier. */
+function MilkCans() {
+  return (
+    <>
+      {[1, -1].map((side) => (
+        <group key={side} position={[side * 0.2, 0.62, -0.56]}>
+          <mesh castShadow material={mat.milkCan}>
+            <cylinderGeometry args={[0.1, 0.11, 0.34, 14]} />
+          </mesh>
+          <mesh castShadow material={mat.milkCan} position-y={0.2}>
+            <cylinderGeometry args={[0.06, 0.09, 0.06, 14]} />
+          </mesh>
+          <mesh castShadow material={mat.frame} position-y={0.24}>
+            <cylinderGeometry args={[0.062, 0.062, 0.02, 14]} />
+          </mesh>
+        </group>
+      ))}
+    </>
+  );
+}
+
+/** A classic roadster with its rider, posed every frame from the bike store. */
 export function BikeModel() {
+  const style = bikeById(useWardrobeStore((s) => s.bike));
   const root = useRef<Group>(null);
   const pitchGroup = useRef<Group>(null);
   const leanGroup = useRef<Group>(null);
@@ -140,6 +189,9 @@ export function BikeModel() {
   const pedalLeft = useRef<Mesh>(null);
   const pedalRight = useRef<Mesh>(null);
 
+  useEffect(() => void mat.frame.color.set(style.frame), [style]);
+
+  // The swappable extras (basket, cans, cap) set their own shadows, as they mount later.
   useLayoutEffect(() => {
     root.current?.traverse((object) => {
       if ((object as Mesh).isMesh) object.castShadow = true;
@@ -214,6 +266,7 @@ export function BikeModel() {
           <group position={P.rearAxle}>
             <Wheel wheelRef={rearWheel} />
           </group>
+          {style.extra === "milkCans" && <MilkCans />}
 
           {/* Chainring, crank arms and pedals. */}
           <group ref={crank} position={P.bottomBracket}>
@@ -278,6 +331,7 @@ export function BikeModel() {
               <group position={P.forkAxleLocal} rotation-x={HEAD_ANGLE}>
                 <Wheel wheelRef={frontWheel} />
               </group>
+              {style.extra === "basket" && <Basket />}
             </group>
           </group>
 

@@ -6,7 +6,7 @@ import { PALETTE } from "../worldMaterials";
 import { onGround } from "./place";
 
 /** Top of the raised plinth every house stands on. */
-const PLINTH = 0.3;
+export const PLINTH = 0.3;
 
 /** A triangular prism lying along local X, for gable roofs and the wall triangles under them. */
 function gable(halfDepth: number, height: number, length: number): ExtrudeGeometry {

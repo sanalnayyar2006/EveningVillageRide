@@ -1,3 +1,4 @@
+import type { MomentId } from "@/game/moments/moments";
 import { localToWorld } from "@/game/world/data/geometry";
 import { px, pxPath, type Point } from "@/game/world/data/mapSource";
 import {
@@ -105,6 +106,12 @@ function villager(look: Look, script: Script, start?: Point, heading = 0): Villa
   return { ...agent, look, headYaw: 0 };
 }
 
+/** Marks a villager as a photo-list subject, while busy with `during`. */
+const photographed = (v: Villager, moment: MomentId, during?: HumanActivity): Villager => ({
+  ...v,
+  photo: { moment, during },
+});
+
 /** A spot relative to a landmark, and the heading that faces the same way it does. */
 const near = (p: Placement, lx: number, lz: number): Point => localToWorld(p.x, p.z, p.rot, lx, lz);
 
@@ -157,11 +164,15 @@ function teaStallRoles(): Villager[] {
   const seatA = near(TEA_BENCH, 0.45, 0.05);
   const seatB = near(TEA_BENCH, -0.45, 0.05);
   return [
-    villager(
-      man("#f3ece0", "#efe8d8", 1, { cap: CAP_GREEN }),
-      [stay(7, "pour", TEA_STALL.rot), stay(4, "stand", TEA_STALL.rot)],
-      behindCounter,
-      TEA_STALL.rot,
+    photographed(
+      villager(
+        man("#f3ece0", "#efe8d8", 1, { cap: CAP_GREEN }),
+        [stay(7, "pour", TEA_STALL.rot), stay(4, "stand", TEA_STALL.rot)],
+        behindCounter,
+        TEA_STALL.rot,
+      ),
+      "chai",
+      "pour",
     ),
     villager(
       man("#8a6a4a", "#efe8d8", 0, { hair: GREY_HAIR, cap: CAP_MAROON }),
@@ -238,15 +249,19 @@ export function createVillagers(): Villager[] {
     ),
 
     // An elder walks slowly down to the banyan bench, sits a long while, and goes home.
-    villager(
-      man("#f3ece0", "#f3ece0", 0, { hair: GREY_HAIR, accessory: "stick", cap: CAP_MAROON }),
-      [
-        walk(ELDER_ROUTE, 0.55),
-        { kind: "walk", path: [benchSeat], speed: 0.4, activity: "walk" },
-        stay(45, "sit", BANYAN_BENCH.rot),
-        walk([...ELDER_ROUTE].reverse(), 0.55),
-        stay(20, "stand"),
-      ],
+    photographed(
+      villager(
+        man("#f3ece0", "#f3ece0", 0, { hair: GREY_HAIR, accessory: "stick", cap: CAP_MAROON }),
+        [
+          walk(ELDER_ROUTE, 0.55),
+          { kind: "walk", path: [benchSeat], speed: 0.4, activity: "walk" },
+          stay(45, "sit", BANYAN_BENCH.rot),
+          walk([...ELDER_ROUTE].reverse(), 0.55),
+          stay(20, "stand"),
+        ],
+      ),
+      "elder",
+      "sit",
     ),
 
     // People out for an evening stroll.
@@ -327,17 +342,29 @@ export function createVillagers(): Villager[] {
     ),
 
     // Kids racing their bicycles up and down the village road, and round the east lane.
-    villager(
-      child(man("#3a8fd0", "#2c2c3a", 0, { bicycle: "#b8312f" }), 0.72),
-      cycleLoop(VILLAGE_ROAD_RIDE, 6),
+    photographed(
+      villager(
+        child(man("#3a8fd0", "#2c2c3a", 0, { bicycle: "#b8312f" }), 0.72),
+        cycleLoop(VILLAGE_ROAD_RIDE, 6),
+      ),
+      "kidsCycling",
+      "cycle",
     ),
-    villager(
-      child(woman("#f08a24", "#7a2a4a", 3, { bicycle: "#2f6f9a" })),
-      cycleLoop([...VILLAGE_ROAD_RIDE].reverse(), 9),
+    photographed(
+      villager(
+        child(woman("#f08a24", "#7a2a4a", 3, { bicycle: "#2f6f9a" })),
+        cycleLoop([...VILLAGE_ROAD_RIDE].reverse(), 9),
+      ),
+      "kidsCycling",
+      "cycle",
     ),
-    villager(
-      child(man("#c83a3a", "#3a3a2c", 2, { bicycle: "#2a2a2a" }), 0.7),
-      cycleLoop(EAST_LANE_RIDE, 5),
+    photographed(
+      villager(
+        child(man("#c83a3a", "#3a3a2c", 2, { bicycle: "#2a2a2a" }), 0.7),
+        cycleLoop(EAST_LANE_RIDE, 5),
+      ),
+      "kidsCycling",
+      "cycle",
     ),
 
     // The goatherd ambles about the orchard while the goats graze.

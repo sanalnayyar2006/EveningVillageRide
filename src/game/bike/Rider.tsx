@@ -1,13 +1,15 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { CylinderGeometry, Group, Mesh, SphereGeometry, Vector3, type Material } from "three";
 import { Merged } from "@/game/core/Merged";
 import { PhoneModel } from "@/game/photography/PhoneModel";
 import { PHOTO_CONFIG } from "@/game/photography/photoConfig";
+import { outfitById } from "@/game/unlocks/unlocks";
 import { useBikeStore } from "@/store/bikeStore";
 import { usePhotoStore } from "@/store/photoStore";
+import { useWardrobeStore } from "@/store/wardrobeStore";
 import { MAX_DT } from "@/game/core/frameOrder";
 import { damp, smoothstep } from "@/utils/math";
 import { placeBetween, solveTwoBone } from "@/utils/limbs";
@@ -168,8 +170,23 @@ function poseLimb(
   endMesh.position.copy(end);
 }
 
+/** The round Himachali cap: grey felt with an embroidered band, tipped back a little. */
+function Topi() {
+  return (
+    <group position={[0, 0.07, -0.01]} rotation-x={-0.12}>
+      <mesh castShadow material={mat.topi} position-y={0.02}>
+        <cylinderGeometry args={[0.098, 0.105, 0.075, 18]} />
+      </mesh>
+      <mesh castShadow material={mat.topiBand}>
+        <cylinderGeometry args={[0.107, 0.107, 0.032, 18, 1, true]} />
+      </mesh>
+    </group>
+  );
+}
+
 /** A seated rider whose feet follow the pedals and hands follow the handlebar. */
 export function Rider() {
+  const outfit = outfitById(useWardrobeStore((s) => s.outfit));
   const group = useRef<Group>(null);
   const upperBody = useRef<Group>(null);
   const torso = useRef<Mesh>(null);
@@ -179,6 +196,12 @@ export function Rider() {
   const armLeft = useRef<Group>(null);
   const armRight = useRef<Group>(null);
   const phone = useRef<Group>(null);
+
+  useEffect(() => {
+    mat.kurta.color.set(outfit.kurta);
+    mat.pajama.color.set(outfit.pajama);
+    mat.scarf.color.set(outfit.scarf);
+  }, [outfit]);
 
   useLayoutEffect(() => {
     if (torso.current) {
@@ -278,6 +301,7 @@ export function Rider() {
               <sphereGeometry args={[1, 8, 6]} />
             </mesh>
           </Merged>
+          {outfit.topi && <Topi />}
         </group>
       </group>
 

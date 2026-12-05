@@ -5,13 +5,17 @@ import { Suspense, useEffect, useRef } from "react";
 import { NoToneMapping, SRGBColorSpace } from "three";
 import { useGalleryStore } from "@/store/galleryStore";
 import { useGameStore } from "@/store/gameStore";
+import { usePhotoStore } from "@/store/photoStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { useSettingsStore } from "@/store/settingsStore";
+import { useWardrobeStore } from "@/store/wardrobeStore";
 import { AudioSystem } from "./audio/AudioSystem";
 import { AdaptiveResolution } from "./core/AdaptiveResolution";
 import { installDebugHandle, registerRenderer } from "./core/debug";
 import { qualityFor } from "./core/quality";
 import { input } from "./core/input/InputManager";
+import { canFilterPhotos } from "./photography/capture";
+import { filterById } from "./unlocks/unlocks";
 import { GOLDEN_HOUR } from "./lighting/lightingConfig";
 import { PlayerSystem } from "./player/PlayerSystem";
 import { RideAutosave } from "./save/RideAutosave";
@@ -19,11 +23,14 @@ import { Scene } from "./Scene";
 import { ControlsHint } from "./ui/ControlsHint";
 import { DevStats } from "./ui/DevStats";
 import { Gallery } from "./ui/gallery/Gallery";
+import { Guide } from "./ui/Guide";
 import { LoadingScreen } from "./ui/LoadingScreen";
 import { PauseMenu } from "./ui/menu/PauseMenu";
 import { TitleScreen } from "./ui/menu/TitleScreen";
+import { MomentReveal } from "./ui/MomentReveal";
 import { PhotoHud } from "./ui/PhotoHud";
 import { PlaceCard } from "./ui/PlaceCard";
+import { UnlockToast } from "./ui/UnlockToast";
 
 /** Mounts only after everything inside Suspense (e.g. Rapier's WASM) has loaded. */
 function Ready() {
@@ -37,6 +44,10 @@ export function Game() {
   const riding = usePlayerStore((s) => s.state === "cycling");
   const paused = usePlayerStore((s) => s.state === "paused");
   const { maxDpr } = qualityFor(useSettingsStore((s) => s.highQuality));
+  // The phone's screen shows the filter the photo will be taken with.
+  const viewfinder = usePhotoStore((s) => s.hud.ready);
+  const filter = filterById(useWardrobeStore((s) => s.filter)).css;
+  const preview = viewfinder && canFilterPhotos && filter !== "none" ? filter : undefined;
   const surfaceRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => installDebugHandle(), []);
@@ -53,7 +64,7 @@ export function Game() {
 
   return (
     <main className="fixed inset-0 select-none overflow-hidden">
-      <div ref={surfaceRef} className="absolute inset-0 touch-none">
+      <div ref={surfaceRef} className="absolute inset-0 touch-none" style={{ filter: preview }}>
         <Canvas
           // Pausing stops the whole world: nothing updates and the last frame stays on screen.
           frameloop={paused ? "never" : "always"}
@@ -83,6 +94,9 @@ export function Game() {
       {phase === "playing" && riding && <ControlsHint />}
       <PlaceCard />
       <PhotoHud />
+      <Guide />
+      <MomentReveal />
+      <UnlockToast />
       <Gallery />
       <PauseMenu />
       <TitleScreen />

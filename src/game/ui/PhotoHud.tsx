@@ -2,8 +2,12 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import { Kbd } from "@/components/Kbd";
+import { canFilterPhotos } from "@/game/photography/capture";
+import { filterById, FILTERS, isUnlocked } from "@/game/unlocks/unlocks";
+import { earnedFrom, useJournalStore } from "@/store/journalStore";
 import { usePhotoStore } from "@/store/photoStore";
 import { useSettingsStore } from "@/store/settingsStore";
+import { useWardrobeStore } from "@/store/wardrobeStore";
 
 /** Matches the 16:9 crop in capture.ts, so what is inside the frame is what gets saved. */
 const VIEWFINDER = "aspect-video w-[min(100vw,calc(100vh*16/9))]";
@@ -46,8 +50,13 @@ function ShutterFeedback() {
 
 /** The phone's camera app, drawn over the 3D view while photo mode is active. */
 export function PhotoHud() {
-  const { ready, zoom, focus, place } = usePhotoStore((s) => s.hud);
+  const { ready, zoom, focus, place, subject, tip } = usePhotoStore((s) => s.hud);
   const showHints = useSettingsStore((s) => s.showHints);
+  const filter = filterById(useWardrobeStore((s) => s.filter));
+  const filtersOpen = useJournalStore(
+    (s) => FILTERS.filter((f) => isUnlocked(f, earnedFrom(s))).length,
+  );
+  const canSwitch = canFilterPhotos && filtersOpen > 1;
 
   return (
     <AnimatePresence>
@@ -75,8 +84,21 @@ export function PhotoHud() {
             </div>
 
             <div className="absolute left-8 top-7 font-display text-lg drop-shadow">{place}</div>
-            <div className="absolute right-8 top-7 rounded-full bg-dusk-900/50 px-2.5 py-0.5 text-sm tabular-nums">
-              {zoom.toFixed(1)}×
+            {subject && (
+              <div className="absolute inset-x-0 top-7 flex flex-col items-center gap-1 text-center drop-shadow">
+                <span className="rounded-full bg-dusk-900/55 px-3 py-0.5 text-sm">
+                  <span className="text-dusk-200">◆</span> {subject}
+                </span>
+                {tip && <span className="text-xs text-dusk-100/90">{tip}</span>}
+              </div>
+            )}
+            <div className="absolute right-8 top-7 flex items-center gap-2 text-sm">
+              {canFilterPhotos && filter.id !== "none" && (
+                <span className="rounded-full bg-dusk-900/50 px-2.5 py-0.5">{filter.name}</span>
+              )}
+              <span className="rounded-full bg-dusk-900/50 px-2.5 py-0.5 tabular-nums">
+                {zoom.toFixed(1)}×
+              </span>
             </div>
 
             {showHints && (
@@ -90,6 +112,11 @@ export function PhotoHud() {
                 <span className="flex items-center gap-1.5">
                   <Kbd>Scroll</Kbd> Zoom
                 </span>
+                {canSwitch && (
+                  <span className="flex items-center gap-1.5">
+                    <Kbd>F</Kbd> Filter
+                  </span>
+                )}
                 <span className="flex items-center gap-1.5">
                   <Kbd>Esc</Kbd> Put phone away
                 </span>

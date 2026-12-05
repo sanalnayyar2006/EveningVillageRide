@@ -4,8 +4,10 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { saveRide, startNewRide } from "@/game/save/rideSave";
 import { usePlayerStore } from "@/store/playerStore";
+import { DailyLine } from "./DailyLine";
 import { MenuButton } from "./MenuButton";
 import { SettingsPanel } from "./SettingsPanel";
+import { WardrobePanel } from "./WardrobePanel";
 
 const pause = () => {
   saveRide();
@@ -19,7 +21,7 @@ const resume = () => usePlayerStore.getState().transition("cycling");
  */
 export function PauseMenu() {
   const paused = usePlayerStore((s) => s.state === "paused");
-  const [view, setView] = useState<"main" | "settings">("main");
+  const [view, setView] = useState<"main" | "settings" | "wardrobe">("main");
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -30,7 +32,7 @@ export function PauseMenu() {
         setView("main");
         pause();
       } else if (state === "paused") {
-        if (view === "settings") setView("main");
+        if (view !== "main") setView("main");
         else resume();
       }
     };
@@ -62,17 +64,23 @@ export function PauseMenu() {
         >
           {view === "settings" ? (
             <SettingsPanel onBack={() => setView("main")} />
+          ) : view === "wardrobe" ? (
+            <WardrobePanel onBack={() => setView("main")} />
           ) : (
             <div className="w-full max-w-xs space-y-3">
               <h2 className="mb-6 font-display text-3xl">Paused</h2>
               <MenuButton primary onClick={resume}>
                 Keep riding
               </MenuButton>
+              <MenuButton onClick={() => setView("wardrobe")}>Bike &amp; camera</MenuButton>
               <MenuButton onClick={() => setView("settings")}>Settings</MenuButton>
-              <MenuButton onClick={restart} hint="Back to the highway at golden hour">
+              <MenuButton onClick={restart} hint="Back to the highway, on tonight's evening">
                 Start a new ride
               </MenuButton>
-              <p className="pt-4 text-xs text-dusk-100/60">Your ride is saved as you go.</p>
+              <div className="pt-4">
+                <DailyLine />
+              </div>
+              <p className="pt-2 text-xs text-dusk-100/60">Your ride is saved as you go.</p>
             </div>
           )}
         </motion.div>

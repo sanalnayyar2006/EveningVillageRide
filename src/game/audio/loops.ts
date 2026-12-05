@@ -146,3 +146,12 @@ export const startTraffic: LoopBuilder = (ctx, out) => {
     .connect(filter(ctx, "lowpass", 220))
     .connect(out);
 };
+
+/** Light rain: a soft hiss, with heavier drops pattering through it. */
+export const startRain: LoopBuilder = (ctx, out) => {
+  const seconds = 5;
+  bufferLoop(ctx, seconds, () => noise() * (Math.random() < 0.002 ? 3 : 0.4))
+    .connect(filter(ctx, "highpass", 900))
+    .connect(filter(ctx, "lowpass", 7000))
+    .connect(out);
+};

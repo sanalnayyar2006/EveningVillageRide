@@ -1,4 +1,6 @@
+import type { Vector3 } from "three";
 import type { Vec3Tuple } from "@/types/game";
+import { smoothstep } from "@/utils/math";
 
 /** The light when the ride starts: golden hour, the sun low in the west-north-west. */
 export const GOLDEN_HOUR = {
@@ -45,6 +47,21 @@ export const DUSK = {
   waterSkyIntensity: 0.4,
   exposure: 0.72,
 } as const;
+
+/**
+ * How far the light has turned from golden hour to dusk, for evening progress
+ * 0..1: eased in and out, so the change is never noticeable from one minute
+ * to the next.
+ */
+export const lightProgress = (dayProgress: number) => smoothstep(0, 1, dayProgress);
+
+/** Towards the sun at evening progress 0..1: the same compass bearing, sinking towards the hills. */
+export function sunDirectionAt(dayProgress: number, out: Vector3): Vector3 {
+  const p = lightProgress(dayProgress);
+  const [x, y, z] = GOLDEN_HOUR.sunDirection;
+  const flat = Math.hypot(x, z);
+  return out.set(x / flat, y + (DUSK.sunElevation - y) * p, z / flat).normalize();
+}
 
 /** Lamp and lit-window glow: dim against the sunset, bright once dusk falls. */
 export const GLOW = { golden: 1.1, dusk: 3.2 } as const;

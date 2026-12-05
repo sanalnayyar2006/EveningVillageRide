@@ -1,3 +1,5 @@
+import type { Stars } from "@/game/moments/judge";
+import type { MomentId } from "@/game/moments/moments";
 import type { Vec3Tuple } from "@/types/game";
 
 /** Everything stored about one photo (GameplaySystem.md §5, Metadata). */
@@ -13,6 +15,8 @@ export interface PhotoRecord {
   place: string;
   width: number;
   height: number;
+  /** Photo-list moments it caught (missing on photos from before there was a list). */
+  moments?: { id: MomentId; stars: Stars }[];
   image: Blob;
   thumbnail: Blob;
 }

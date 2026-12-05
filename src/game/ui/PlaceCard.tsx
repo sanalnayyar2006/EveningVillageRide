@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { discovered } from "@/game/save/rideSave";
 import { landmarkAt, type Landmark } from "@/game/world/data/landmarks";
 import { useBikeStore } from "@/store/bikeStore";
+import { usePhotoStore } from "@/store/photoStore";
 import { usePlayerStore } from "@/store/playerStore";
 
 const CHECK_MS = 400;
@@ -19,6 +20,8 @@ interface Card {
 /** The name of a place, eased in at the top of the screen as you ride into it. */
 export function PlaceCard() {
   const [card, setCard] = useState<Card | null>(null);
+  // The viewfinder has its own place name, and the subject label sits where this card would.
+  const viewfinder = usePhotoStore((s) => s.hud.ready);
 
   useEffect(() => {
     let current: string | null = null;
@@ -48,7 +51,7 @@ export function PlaceCard() {
 
   return (
     <AnimatePresence>
-      {card && (
+      {card && !viewfinder && (
         <motion.div
           key={card.landmark.id}
           // A soft dark band behind the text: the top of the screen is usually bright sky.

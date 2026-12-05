@@ -5,6 +5,7 @@ import { useEffect, useMemo } from "react";
 import { events } from "@/game/core/events";
 import { FRAME_ORDER, MAX_DT } from "@/game/core/frameOrder";
 import { ambient } from "@/game/ambient/ambientState";
+import { provideSubjects, taggedSubjects } from "@/game/moments/subjects";
 import type { Point } from "@/game/world/data/mapSource";
 import { useBikeStore, type BikeTelemetry } from "@/store/bikeStore";
 import { clamp, damp, mulberry32 } from "@/utils/math";
@@ -136,6 +137,17 @@ export function Animals() {
   );
 
   useEffect(() => () => Object.values(parts).forEach((p) => p.dispose()), [parts]);
+
+  useEffect(() => {
+    const stopCow = provideSubjects("highwayCow", () =>
+      taggedSubjects(animals, "highwayCow", 1, 1),
+    );
+    const stopGoats = provideSubjects("goats", () => taggedSubjects(animals, "goats", 0.5, 0.5));
+    return () => {
+      stopCow();
+      stopGoats();
+    };
+  }, [animals]);
 
   useFrame((_, frameDelta) => {
     const dt = Math.min(frameDelta, MAX_DT);

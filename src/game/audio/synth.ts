@@ -202,6 +202,22 @@ export function playTrainHorn(ctx: AudioContext, out: AudioNode) {
   }
 }
 
+/** A rocket bursting: a low thump, then a shower of crackles. */
+export function playFirework(ctx: AudioContext, out: AudioNode) {
+  const start = ctx.currentTime + 0.01;
+  noiseBurst(ctx, out, start, 0.7, { type: "lowpass", frequency: 260, q: 0.8 }, 0.9);
+  for (let i = 0; i < 14; i++) {
+    noiseBurst(
+      ctx,
+      out,
+      start + 0.25 + Math.random() * 0.9,
+      0.03,
+      { type: "bandpass", frequency: 2500 + Math.random() * 2500, q: 1.2 },
+      0.12,
+    );
+  }
+}
+
 /** One "tweet": a quick downward whistle. */
 export function playChirp(ctx: AudioContext, out: AudioNode) {
   const start = ctx.currentTime + 0.01;

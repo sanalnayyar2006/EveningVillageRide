@@ -2,37 +2,62 @@
 
 import { Sky } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useRef, type ComponentRef } from "react";
+import { useEffect, useMemo, useRef, type ComponentRef } from "react";
 import { Color, Vector3, type DirectionalLight, type Fog, type HemisphereLight } from "three";
 import { ambient } from "@/game/ambient/ambientState";
+import { EVENINGS, type EveningLook } from "@/game/evening/evenings";
 import { waterUniforms } from "@/game/world/waterShader";
 import { qualityFor } from "@/game/core/quality";
 import { WORLD_MATERIALS } from "@/game/world/worldMaterials";
 import { useBikeStore } from "@/store/bikeStore";
+import { useEveningStore } from "@/store/eveningStore";
 import { useSettingsStore } from "@/store/settingsStore";
 import { smoothstep } from "@/utils/math";
-import { DUSK, GLOW, GOLDEN_HOUR as G } from "./lightingConfig";
+import { DUSK, GLOW, GOLDEN_HOUR as G, lightProgress, sunDirectionAt } from "./lightingConfig";
 
 const GOLDEN_SUN = new Vector3(...G.sunDirection).normalize();
 const SUN_DISTANCE = 120;
 const SKY_SUN_POSITION = GOLDEN_SUN.clone().multiplyScalar(SUN_DISTANCE).toArray();
 const SHADOW_EXTENT = G.shadowExtent;
 
-/** The two ends of the evening, as colours ready to blend. */
-const FROM = {
-  sun: new Color(G.sunColor),
-  sky: new Color(G.skyColor),
-  ground: new Color(G.groundColor),
-  fog: new Color(G.fogColor),
-  water: new Color(G.waterSky).multiplyScalar(G.waterSkyIntensity),
-};
-const TO = {
-  sun: new Color(DUSK.sunColor),
-  sky: new Color(DUSK.skyColor),
-  ground: new Color(DUSK.groundColor),
-  fog: new Color(DUSK.fogColor),
-  water: new Color(DUSK.waterSky).multiplyScalar(DUSK.waterSkyIntensity),
-};
+/** One end of the evening, as colours and numbers ready to blend. */
+interface LightEnd {
+  sun: Color;
+  sunIntensity: number;
+  sky: Color;
+  ground: Color;
+  fill: number;
+  fog: Color;
+  fogNear: number;
+  fogFar: number;
+  water: Color;
+}
+
+/** Golden hour and dusk as they look on an evening with this weather. */
+function lightEnds(look: EveningLook): { from: LightEnd; to: LightEnd } {
+  const grey = new Color(look.overcast?.color ?? "#000");
+  const amount = look.overcast?.amount ?? 0;
+  const greyed = (hex: string) => new Color(hex).lerp(grey, amount);
+  const end = (
+    light: typeof G | typeof DUSK,
+    fog: [number, number] | undefined,
+    waterIntensity: number,
+  ): LightEnd => ({
+    sun: new Color(light.sunColor),
+    sunIntensity: light.sunIntensity * look.sun,
+    sky: greyed(light.skyColor),
+    ground: new Color(light.groundColor),
+    fill: light.hemisphereIntensity * look.fill,
+    fog: greyed(light.fogColor),
+    fogNear: fog?.[0] ?? light.fogNear,
+    fogFar: fog?.[1] ?? light.fogFar,
+    water: greyed(light.waterSky).multiplyScalar(waterIntensity),
+  });
+  return {
+    from: end(G, look.fog?.golden, G.waterSkyIntensity),
+    to: end(DUSK, look.fog?.dusk, DUSK.waterSkyIntensity),
+  };
+}
 
 // Rebuilt every frame as the sun moves.
 const sunDirection = GOLDEN_SUN.clone();
@@ -40,11 +65,9 @@ const lightRight = new Vector3();
 const lightUp = new Vector3();
 const UP = new Vector3(0, 1, 0);
 
-/** Point the sun for evening progress `p`: same compass bearing, sinking towards the hills. */
-function sunAt(p: number, out: Vector3): Vector3 {
-  const flat = Math.hypot(GOLDEN_SUN.x, GOLDEN_SUN.z);
-  const elevation = G.sunDirection[1] + (DUSK.sunElevation - G.sunDirection[1]) * p;
-  out.set(GOLDEN_SUN.x / flat, elevation, GOLDEN_SUN.z / flat).normalize();
+/** Point the sun for evening progress 0..1: same compass bearing, sinking towards the hills. */
+function sunAt(dayProgress: number, out: Vector3): Vector3 {
+  sunDirectionAt(dayProgress, out);
   // The shadow camera's own axes, used to snap its movement to whole texels.
   lightRight.crossVectors(UP, out).normalize();
   lightUp.crossVectors(out, lightRight).normalize();
@@ -72,8 +95,14 @@ function snappedShadowCentre(point: Vector3, mapSize: number, out: Vector3): Vec
     .addScaledVector(sunDirection, depth);
 }
 
-/** Sun, sky, ambient fill and fog, slowly turning from golden hour to dusk. Every light lives here. */
+/**
+ * Sun, sky, ambient fill and fog, slowly turning from golden hour to dusk, in
+ * tonight's weather. Every light lives here.
+ */
 export function Lighting() {
+  const look = EVENINGS[useEveningStore((s) => s.kind)].look;
+  const { from, to } = useMemo(() => lightEnds(look), [look]);
+  const skyLook = look.sky ?? G.sky;
   const shadows = useSettingsStore((s) => s.shadows);
   const { shadowMapSize } = qualityFor(useSettingsStore((s) => s.highQuality));
   const sun = useRef<DirectionalLight>(null);
@@ -93,34 +122,35 @@ export function Lighting() {
   useFrame(() => {
     const light = sun.current;
     if (!light) return;
-    // Ease in and out so the change is never noticeable from one minute to the next.
-    const p = smoothstep(0, 1, ambient.dayProgress);
-    sunAt(p, sunDirection);
+    const p = lightProgress(ambient.dayProgress);
+    sunAt(ambient.dayProgress, sunDirection);
 
-    light.color.lerpColors(FROM.sun, TO.sun, p);
-    light.intensity = G.sunIntensity + (DUSK.sunIntensity - G.sunIntensity) * p;
+    light.color.lerpColors(from.sun, to.sun, p);
+    light.intensity = from.sunIntensity + (to.sunIntensity - from.sunIntensity) * p;
     // The lower the sun, the more its shadows need pushing off surfaces to avoid acne stripes.
     light.shadow.normalBias = 0.04 + 0.1 * p;
     light.shadow.bias = -0.0004 - 0.0012 * p;
     if (fill.current) {
-      fill.current.color.lerpColors(FROM.sky, TO.sky, p);
-      fill.current.groundColor.lerpColors(FROM.ground, TO.ground, p);
-      fill.current.intensity =
-        G.hemisphereIntensity + (DUSK.hemisphereIntensity - G.hemisphereIntensity) * p;
+      fill.current.color.lerpColors(from.sky, to.sky, p);
+      fill.current.groundColor.lerpColors(from.ground, to.ground, p);
+      fill.current.intensity = from.fill + (to.fill - from.fill) * p;
     }
     const fog = scene.fog as Fog | null;
     if (fog) {
-      fog.color.lerpColors(FROM.fog, TO.fog, p);
-      fog.near = G.fogNear + (DUSK.fogNear - G.fogNear) * p;
-      fog.far = G.fogFar + (DUSK.fogFar - G.fogFar) * p;
+      fog.color.lerpColors(from.fog, to.fog, p);
+      fog.near = from.fogNear + (to.fogNear - from.fogNear) * p;
+      fog.far = from.fogFar + (to.fogFar - from.fogFar) * p;
+      // In a whiteout the sky is hidden and the fog itself is the backdrop.
+      if (scene.background instanceof Color) scene.background.copy(fog.color);
     }
-    waterUniforms.uWaterSky.value.lerpColors(FROM.water, TO.water, p);
+    waterUniforms.uWaterSky.value.lerpColors(from.water, to.water, p);
     gl.toneMappingExposure = G.exposure + (DUSK.exposure - G.exposure) * p;
     sky.current?.material.uniforms.sunPosition?.value
       .copy(sunDirection)
       .multiplyScalar(SUN_DISTANCE);
     WORLD_MATERIALS.glow.emissiveIntensity =
-      GLOW.golden + (GLOW.dusk - GLOW.golden) * smoothstep(0.3, 1, ambient.dayProgress);
+      (GLOW.golden + (GLOW.dusk - GLOW.golden) * smoothstep(0.3, 1, ambient.dayProgress)) *
+      look.glow;
 
     // The shadow map only covers a small square, so it travels with the rider.
     const { x, y, z } = useBikeStore.getState().telemetry;
@@ -132,15 +162,19 @@ export function Lighting() {
 
   return (
     <>
-      <Sky
-        ref={sky}
-        distance={4500}
-        sunPosition={SKY_SUN_POSITION}
-        turbidity={G.sky.turbidity}
-        rayleigh={G.sky.rayleigh}
-        mieCoefficient={G.sky.mieCoefficient}
-        mieDirectionalG={G.sky.mieDirectionalG}
-      />
+      {look.whiteout ? (
+        <color attach="background" args={[G.fogColor]} />
+      ) : (
+        <Sky
+          ref={sky}
+          distance={4500}
+          sunPosition={SKY_SUN_POSITION}
+          turbidity={skyLook.turbidity}
+          rayleigh={skyLook.rayleigh}
+          mieCoefficient={G.sky.mieCoefficient}
+          mieDirectionalG={G.sky.mieDirectionalG}
+        />
+      )}
       <fog attach="fog" args={[G.fogColor, G.fogNear, G.fogFar]} />
       <hemisphereLight ref={fill} args={[G.skyColor, G.groundColor, G.hemisphereIntensity]} />
       <directionalLight
