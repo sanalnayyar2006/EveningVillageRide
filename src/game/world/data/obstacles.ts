@@ -1,13 +1,18 @@
+import { heightAt } from "../terrain";
 import { localToWorld } from "./geometry";
 import { HOUSES, POND, STREAM, WORLD } from "./layout";
+import { HOUSE_CHARPAIS, POWER_POLES, STREET_LAMPS } from "./props";
 import {
   BANYAN,
+  BENCHES,
   BULLOCK_CART,
   BUS_STOP,
   GATE,
+  HAND_PUMP,
   HAYSTACKS,
   HOSPITAL,
   MARKET_STALLS,
+  SCARECROWS,
   SCHOOL,
   STALL_SIZE,
   SUBSTATION,
@@ -19,23 +24,22 @@ import {
   type Placement,
 } from "./structures";
 import { TREES } from "./vegetation";
+import { FIELD_WALLS } from "./walls";
 
 /**
- * A solid footprint on the ground. `hx`/`hz` are half-extents, `h` is the full
- * height. Invisible obstacles (stream banks, pond edge) block the bike but not the camera.
+ * A solid footprint on the ground. `hx`/`hz` are half-extents, `h` is the full height, and
+ * `base` the height of its bottom (the ground at its centre if left out). Invisible obstacles
+ * (stream banks, pond edge) block the bike but not the camera; thin ones (posts, low walls,
+ * benches) block the bike, but the camera looks past them instead of jumping in close.
  */
+interface Solid {
+  base?: number;
+  invisible?: boolean;
+  thin?: boolean;
+}
 export type Obstacle =
-  | {
-      kind: "box";
-      x: number;
-      z: number;
-      hx: number;
-      hz: number;
-      h: number;
-      rot: number;
-      invisible?: boolean;
-    }
-  | { kind: "cylinder"; x: number; z: number; r: number; h: number; invisible?: boolean };
+  | ({ kind: "box"; x: number; z: number; hx: number; hz: number; h: number; rot: number } & Solid)
+  | ({ kind: "cylinder"; x: number; z: number; r: number; h: number } & Solid);
 
 const box = (x: number, z: number, hx: number, hz: number, h: number, rot = 0): Obstacle => ({
   kind: "box",
@@ -54,6 +58,7 @@ const cyl = (x: number, z: number, r: number, h: number): Obstacle => ({
   h,
 });
 const invisible = (obstacle: Obstacle): Obstacle => ({ ...obstacle, invisible: true });
+const thin = (obstacle: Obstacle): Obstacle => ({ ...obstacle, thin: true });
 
 /** A box offset from a placement in its local space (e.g. a gate pillar). */
 function localBox(p: Placement, lx: number, lz: number, hx: number, hz: number, h: number) {
@@ -80,15 +85,54 @@ function streamBanks(): Obstacle[] {
   return out;
 }
 
-/** The substation fence, as four thin walls. */
+/**
+ * The substation fence, as four thin walls. Each side is long enough for the ground to rise
+ * and fall along it, so its wall reaches from the lowest ground to fence height above the highest.
+ */
 function substationFence(): Obstacle[] {
   const { w, d } = SUBSTATION;
-  return [
-    localBox(SUBSTATION, 0, -d / 2, w / 2, 0.1, 2.4),
-    localBox(SUBSTATION, 0, d / 2, w / 2, 0.1, 2.4),
-    localBox(SUBSTATION, -w / 2, 0, 0.1, d / 2, 2.4),
-    localBox(SUBSTATION, w / 2, 0, 0.1, d / 2, 2.4),
+  const sides: [number, number, number, number][] = [
+    [0, -d / 2, w / 2, 0.1],
+    [0, d / 2, w / 2, 0.1],
+    [-w / 2, 0, 0.1, d / 2],
+    [w / 2, 0, 0.1, d / 2],
   ];
+  return sides.map(([lx, lz, hx, hz]) => {
+    let low = Infinity;
+    let high = -Infinity;
+    for (let t = -1; t <= 1; t += 0.05) {
+      const [x, z] = localToWorld(
+        SUBSTATION.x,
+        SUBSTATION.z,
+        SUBSTATION.rot,
+        lx + t * hx,
+        lz + t * hz,
+      );
+      low = Math.min(low, heightAt(x, z));
+      high = Math.max(high, heightAt(x, z));
+    }
+    return { ...localBox(SUBSTATION, lx, lz, hx, hz, high - low + 2.9), base: low - 0.5 };
+  });
+}
+
+/**
+ * Each stretch of field wall, from below its lower end to above its cap, so it stops the bike
+ * from either side of a terrace step.
+ */
+function fieldWalls(): Obstacle[] {
+  return FIELD_WALLS.filter((w) => inRideArea((w.x0 + w.x1) / 2, (w.z0 + w.z1) / 2)).map(
+    ({ x0, z0, y0, x1, z1, y1 }) => {
+      const low = Math.min(y0, y1);
+      const high = Math.max(y0, y1);
+      const length = Math.hypot(x1 - x0, z1 - z0);
+      const rot = Math.atan2(x1 - x0, z1 - z0);
+      return {
+        ...box((x0 + x1) / 2, (z0 + z1) / 2, 0.2, length / 2, high - low + 0.8, rot),
+        base: low - 0.3,
+        thin: true,
+      };
+    },
+  );
 }
 
 const inRideArea = (x: number, z: number) => {
@@ -138,4 +182,14 @@ export const OBSTACLES: Obstacle[] = [
   invisible(cyl(POND.x, POND.z, POND.radius + 1.2, 3)),
   ...streamBanks(),
   ...TREES.filter((t) => inRideArea(t.x, t.z)).map((t) => cyl(t.x, t.z, 0.4 * t.scale, 3)),
+  // Small things the bike used to ride straight through.
+  ...fieldWalls(),
+  ...BENCHES.map((b) => thin(box(b.x, b.z, 0.9, 0.28, 0.9, b.rot))),
+  ...STREET_LAMPS.map((l) => thin(cyl(l.x, l.z, 0.14, 4.4))),
+  ...POWER_POLES.filter((p) => inRideArea(p.x, p.z)).map((p) =>
+    thin(box(p.x, p.z, 0.13, 0.13, 7, p.rot)),
+  ),
+  thin(cyl(HAND_PUMP.x, HAND_PUMP.z, 0.45, 1.2)),
+  ...SCARECROWS.map((s) => thin(cyl(s.x, s.z, 0.25, 2.2))),
+  ...HOUSE_CHARPAIS.map((c) => thin(box(c.x, c.z, 0.5, 0.97, 0.55, c.rot))),
 ];

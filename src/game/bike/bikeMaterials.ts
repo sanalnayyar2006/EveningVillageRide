@@ -4,7 +4,8 @@ import { MeshStandardMaterial } from "three";
 // colours change with the bike and outfit the player picks (see unlocks).
 export const BIKE_MATERIALS = {
   frame: new MeshStandardMaterial({ color: "#121212", metalness: 0.55, roughness: 0.32 }),
-  chrome: new MeshStandardMaterial({ color: "#d9d6cf", metalness: 1, roughness: 0.22 }),
+  // Satin rather than mirror: a mirror picks the sunset out of the sky light as a glowing streak.
+  chrome: new MeshStandardMaterial({ color: "#d9d6cf", metalness: 0.9, roughness: 0.45 }),
   tire: new MeshStandardMaterial({ color: "#191716", roughness: 0.92 }),
   rubber: new MeshStandardMaterial({ color: "#2a2420", roughness: 0.8 }),
   saddle: new MeshStandardMaterial({ color: "#3b2416", roughness: 0.55 }),

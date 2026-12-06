@@ -1,6 +1,6 @@
 import { Color, Matrix4 } from "three";
 import { GeometryBatch } from "@/game/world/batch";
-import { heightAt } from "@/game/world/terrain";
+import { surfaceHeight } from "@/game/world/terrain";
 import type { Agent } from "./brain";
 import { joint, PartSet, root } from "./rig";
 
@@ -211,7 +211,7 @@ export function drawAnimal(parts: AnimalParts, animal: Animal, clock: number) {
   const build = BUILDS[animal.species];
   const { length, depth, width, legLength } = build;
   tint.set(animal.coat);
-  const ground = heightAt(animal.x, animal.z);
+  const ground = surfaceHeight(animal.x, animal.z);
   root(rootM, animal.x, ground - pose.drop, animal.z, animal.heading);
 
   const bodyY = legLength + depth * 0.35;

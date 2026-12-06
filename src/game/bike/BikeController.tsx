@@ -7,12 +7,13 @@ import { Euler, Quaternion } from "three";
 import { events } from "@/game/core/events";
 import { FRAME_ORDER, MAX_DT } from "@/game/core/frameOrder";
 import { input } from "@/game/core/input/InputManager";
-import { clampToRideArea, groundHeight, groundSlope } from "@/game/world/groundQueries";
+import { clampToRideArea, groundHeight, visibleGroundHeight } from "@/game/world/groundQueries";
 import { damp } from "@/utils/math";
 import { BIKE_SPAWN, useBikeStore } from "@/store/bikeStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { BODY_TAGS } from "@/game/core/physicsTags";
 import { BIKE_CONFIG } from "./bikeConfig";
+import { BIKE_POINTS } from "./bikeGeometry";
 import {
   NO_INPUT,
   speedAfterBump,
@@ -31,6 +32,9 @@ const COLLIDER = { halfLength: 0.5, radius: 0.32, centerHeight: 0.55 } as const;
 const MOVING_THRESHOLD = 0.3;
 /** How quickly the bike tilts to match a slope; smooths out terrain bumps. */
 const PITCH_RESPONSE = 10;
+/** Where the tyres touch the ground, along the bike from the point under the pedals (m). */
+const REAR_CONTACT = BIKE_POINTS.rearAxle.z;
+const FRONT_CONTACT = REAR_CONTACT + BIKE_CONFIG.wheelbase;
 
 /** Holds the brake on while the phone is coming out or in use. */
 const BRAKING: BikeInput = { ...NO_INPUT, brake: 1 };
@@ -122,12 +126,33 @@ export function BikeController() {
     }
 
     const [x, z] = clampToRideArea(telemetry.x + moved.x, telemetry.z + moved.z);
-    const y = groundHeight(x, z);
-    const pitch =
-      telemetry.pitch +
-      (groundSlope(x, z, bike.heading) - telemetry.pitch) * damp(PITCH_RESPONSE, dt);
+    // Pushing against the edge of the map is a bump like any other, not a silent treadmill.
+    const movedSq = moved.x * moved.x + moved.z * moved.z;
+    if (movedSq > 1e-10) {
+      const kept = ((x - telemetry.x) * moved.x + (z - telemetry.z) * moved.z) / movedSq;
+      bike.speed = speedAfterBump(bike.speed, kept, BIKE_CONFIG);
+    }
 
-    body.current.setNextKinematicTranslation({ x, y: y + COLLIDER.centerHeight, z });
+    // Stand both tyres on the surface as drawn (road strip or ground mesh), so they never sink
+    // into it. The pitch follows the line between them, smoothed over small bumps; the bike
+    // then sits just high enough for neither tyre to dip below its contact point.
+    const forwardX = Math.sin(bike.heading);
+    const forwardZ = Math.cos(bike.heading);
+    const rearY = visibleGroundHeight(x + forwardX * REAR_CONTACT, z + forwardZ * REAR_CONTACT);
+    const frontY = visibleGroundHeight(x + forwardX * FRONT_CONTACT, z + forwardZ * FRONT_CONTACT);
+    const slope = Math.atan2(frontY - rearY, FRONT_CONTACT - REAR_CONTACT);
+    const pitch = telemetry.pitch + (slope - telemetry.pitch) * damp(PITCH_RESPONSE, dt);
+    // Pitched, each tyre's lowest point is its axle height less the radius, below the axle.
+    const lift = BIKE_CONFIG.wheelRadius * (1 - Math.cos(pitch));
+    const y =
+      Math.max(rearY - REAR_CONTACT * Math.sin(pitch), frontY - FRONT_CONTACT * Math.sin(pitch)) +
+      lift;
+
+    body.current.setNextKinematicTranslation({
+      x,
+      y: groundHeight(x, z) + COLLIDER.centerHeight,
+      z,
+    });
     // The capsule's long axis is Y, so tip it forward to lie along the bike.
     rotation.setFromEuler(euler.set(Math.PI / 2, bike.heading, 0, "YXZ"));
     body.current.setNextKinematicRotation(rotation);

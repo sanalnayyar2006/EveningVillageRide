@@ -37,6 +37,8 @@ export function Guide() {
   const player = usePlayerStore((s) => s.state);
   const photos = useGalleryStore((s) => s.photos.length);
   const found = useJournalStore((s) => Object.keys(s.best).length);
+  // The viewfinder writes the place name in the top-left corner, where this card usually sits.
+  const viewfinder = usePhotoStore((s) => s.hud.ready);
 
   // Someone who has already taken photos doesn't need showing round.
   useEffect(() => {
@@ -83,7 +85,7 @@ export function Guide() {
         <motion.div
           key={step}
           role="status"
-          className="pointer-events-none absolute left-8 top-20 max-w-xs rounded-lg bg-dusk-900/70 px-4 py-3 text-dusk-50 shadow-xl backdrop-blur-sm"
+          className={`pointer-events-none absolute left-8 max-w-xs rounded-lg bg-dusk-900/70 px-4 py-3 text-dusk-50 shadow-xl backdrop-blur-sm transition-[top] duration-300 ${viewfinder ? "top-32" : "top-20"}`}
           initial={{ opacity: 0, y: -8 }}
           animate={{ opacity: 1, y: 0, transition: { delay: 0.4, duration: 0.4 } }}
           exit={{ opacity: 0, transition: { duration: 0.3 } }}

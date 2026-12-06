@@ -1,15 +1,19 @@
+import { mulberry32 } from "@/utils/math";
 import { heightAt } from "../terrain";
 import { headingTowards, localToWorld, nearestOnPolyline } from "./geometry";
-import { ROADS, nearestRoad } from "./layout";
+import { HOUSES, ROADS, nearestRoad, toVerge } from "./layout";
 import { px } from "./mapSource";
 import type { Placement } from "./structures";
 
 const HIGHWAY = ROADS.find((r) => r.name === "highway")!;
 const VILLAGE_ROAD = ROADS.find((r) => r.name === "village road")!;
 
-/** A lamp at a traced spot, its arm reaching towards the nearest road. */
+/**
+ * A lamp at a traced spot, its arm reaching towards the nearest road. Spots traced onto the
+ * road itself are moved out to the verge, so riders never meet a post on the tarmac.
+ */
 function lampAt(u: number, v: number): Placement {
-  const [x, z] = px(u, v);
+  const [x, z] = toVerge(...px(u, v), 0.7);
   const road = nearestRoad(x, z);
   return { x, z, rot: headingTowards(x, z, road.x, road.z) };
 }
@@ -82,3 +86,24 @@ export function wirePoint(
   const by = heightAt(b.x, b.z) + POLE_HEIGHT - 0.15;
   return [ax + (bx - ax) * t, ay + (by - ay) * t - 4 * WIRE_SAG * t * (1 - t), az + (bz - az) * t];
 }
+
+/** A charpai (string cot) outside a house, in the house's local space and in the world. */
+export interface HouseCharpai extends Placement {
+  house: number;
+  local: Placement;
+}
+
+/** Charpais sit out in front of about two houses in five, set down at a slightly careless angle. */
+export const HOUSE_CHARPAIS: HouseCharpai[] = HOUSES.flatMap((house, index) => {
+  const random = mulberry32(index + 701);
+  if (random() >= 0.4) return [];
+  const local = {
+    x: house.w * 0.25,
+    z: house.d / 2 + 1.8,
+    rot: Math.PI / 2 + (random() - 0.5) * 0.4,
+  };
+  const [x, z] = localToWorld(house.x, house.z, house.rot, local.x, local.z);
+  // Houses close to a road have no room for one out front.
+  if (nearestRoad(x, z).edge < 1.2) return [];
+  return [{ house: index, local, x, z, rot: house.rot + local.rot }];
+});

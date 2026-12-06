@@ -1,7 +1,7 @@
 import { Color, Matrix4, SphereGeometry, TorusGeometry } from "three";
 import { clamp, smoothstep } from "@/utils/math";
 import { GeometryBatch } from "@/game/world/batch";
-import { heightAt } from "@/game/world/terrain";
+import { surfaceHeight } from "@/game/world/terrain";
 import type { Agent } from "./brain";
 import { joint, PartSet, root } from "./rig";
 
@@ -388,7 +388,7 @@ const paint = (colour: string) => tint.set(colour);
 export function drawVillager(parts: PartSet<HumanPart>, villager: Villager, clock: number) {
   computePose(villager, clock);
   const { look } = villager;
-  const ground = heightAt(villager.x, villager.z);
+  const ground = surfaceHeight(villager.x, villager.z);
   root(rootM, villager.x, ground, villager.z, villager.heading, look.scale);
 
   joint(hips, rootM, 0, pose.hipY, 0, pose.torsoPitch);

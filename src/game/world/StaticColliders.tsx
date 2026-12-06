@@ -6,7 +6,7 @@ import { OBSTACLES, type Obstacle } from "./data/obstacles";
 import { heightAt } from "./terrain";
 
 function ObstacleCollider({ obstacle }: { obstacle: Obstacle }) {
-  const y = heightAt(obstacle.x, obstacle.z) + obstacle.h / 2;
+  const y = (obstacle.base ?? heightAt(obstacle.x, obstacle.z)) + obstacle.h / 2;
   if (obstacle.kind === "box") {
     return (
       <CuboidCollider
@@ -26,20 +26,20 @@ function ObstacleCollider({ obstacle }: { obstacle: Obstacle }) {
  * same OBSTACLES data the scenery is placed from.
  */
 export function StaticColliders() {
-  const visible = OBSTACLES.filter((o) => !o.invisible);
-  const invisible = OBSTACLES.filter((o) => o.invisible);
+  const groups = [
+    { tag: undefined, obstacles: OBSTACLES.filter((o) => !o.invisible && !o.thin) },
+    { tag: BODY_TAGS.invisibleBlocker, obstacles: OBSTACLES.filter((o) => o.invisible) },
+    { tag: BODY_TAGS.thinProp, obstacles: OBSTACLES.filter((o) => o.thin && !o.invisible) },
+  ];
   return (
     <>
-      <RigidBody type="fixed" colliders={false}>
-        {visible.map((obstacle, i) => (
-          <ObstacleCollider key={i} obstacle={obstacle} />
-        ))}
-      </RigidBody>
-      <RigidBody type="fixed" colliders={false} userData={{ tag: BODY_TAGS.invisibleBlocker }}>
-        {invisible.map((obstacle, i) => (
-          <ObstacleCollider key={i} obstacle={obstacle} />
-        ))}
-      </RigidBody>
+      {groups.map(({ tag, obstacles }, g) => (
+        <RigidBody key={g} type="fixed" colliders={false} userData={tag && { tag }}>
+          {obstacles.map((obstacle, i) => (
+            <ObstacleCollider key={i} obstacle={obstacle} />
+          ))}
+        </RigidBody>
+      ))}
     </>
   );
 }

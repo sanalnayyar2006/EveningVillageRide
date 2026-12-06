@@ -6,11 +6,8 @@ import { smoothstep } from "@/utils/math";
 import { boundsOf, inBounds, inPolygon, nearestOnPolyline } from "./data/geometry";
 import { FIELDS, POND, STREAM, WORLD, type FieldUse } from "./data/layout";
 import { SUBSTATION_YARD } from "./data/structures";
-import { heightAt, roadEdgeDistance } from "./terrain";
+import { TERRAIN_SEGMENTS, heightAt, roadEdgeDistance } from "./terrain";
 import { WORLD_MATERIALS } from "./worldMaterials";
-
-/** Vertex spacing is extent * 2 / SEGMENTS ≈ 2.5 m. */
-const SEGMENTS = 264;
 
 const GROUND = {
   grass: new Color("#93a04c"),
@@ -110,7 +107,7 @@ function groundColor(x: number, z: number, out: Color): Color {
 export function TerrainMesh() {
   const geometry = useMemo(() => {
     const size = WORLD.extent * 2;
-    const plane = new PlaneGeometry(size, size, SEGMENTS, SEGMENTS);
+    const plane = new PlaneGeometry(size, size, TERRAIN_SEGMENTS, TERRAIN_SEGMENTS);
     plane.rotateX(-Math.PI / 2);
 
     const positions = plane.getAttribute("position");

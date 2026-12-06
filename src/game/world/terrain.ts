@@ -1,6 +1,15 @@
 import { smoothstep } from "@/utils/math";
 import { boundsOf, inBounds, inPolygon, nearestOnPolyline } from "./data/geometry";
-import { FIELDS, POND, RAILWAY, SLOPE, STREAM, isTerraced, nearestRoad } from "./data/layout";
+import {
+  FIELDS,
+  POND,
+  RAILWAY,
+  SLOPE,
+  STREAM,
+  WORLD,
+  isTerraced,
+  nearestRoad,
+} from "./data/layout";
 import { MAP_BOUNDS } from "./data/mapSource";
 
 /** Cheap smooth noise from summed sines. Roughly -1..1. */
@@ -104,3 +113,51 @@ export const roadEdgeDistance = (x: number, z: number) => nearestRoad(x, z).edge
 export const isInWater = (x: number, z: number) =>
   streamDistance(x, z) < STREAM.waterHalfWidth + 0.5 ||
   Math.hypot(x - POND.x, z - POND.z) < POND.radius + 0.5;
+
+/** The ground mesh is a grid of this many squares a side across the world (≈2.5 m each). */
+export const TERRAIN_SEGMENTS = 264;
+/** Roads are drawn this far above the ground, so they never flicker against it. */
+export const ROAD_LIFT = 0.04;
+
+const GRID_SIZE = (WORLD.extent * 2) / TERRAIN_SEGMENTS;
+/** heightAt() at each grid corner, filled in as they are first needed. */
+const gridHeights = new Float64Array((TERRAIN_SEGMENTS + 1) ** 2).fill(Number.NaN);
+
+function gridHeight(ix: number, iz: number): number {
+  const i = iz * (TERRAIN_SEGMENTS + 1) + ix;
+  let height = gridHeights[i]!;
+  if (Number.isNaN(height)) {
+    height = heightAt(ix * GRID_SIZE - WORLD.extent, iz * GRID_SIZE - WORLD.extent);
+    gridHeights[i] = height;
+  }
+  return height;
+}
+
+/**
+ * Height of the ground mesh as drawn: flat triangles between the grid corners, split the way
+ * three's PlaneGeometry splits them. Between corners it can sit a little above or below
+ * heightAt(), most of all over sharp bumps like terrace steps.
+ */
+function meshHeight(x: number, z: number): number {
+  const fx = Math.min(Math.max((x + WORLD.extent) / GRID_SIZE, 0), TERRAIN_SEGMENTS - 1e-6);
+  const fz = Math.min(Math.max((z + WORLD.extent) / GRID_SIZE, 0), TERRAIN_SEGMENTS - 1e-6);
+  const ix = Math.floor(fx);
+  const iz = Math.floor(fz);
+  const u = fx - ix;
+  const v = fz - iz;
+  const a = gridHeight(ix, iz);
+  const b = gridHeight(ix, iz + 1);
+  const d = gridHeight(ix + 1, iz);
+  if (u + v <= 1) return a + u * (d - a) + v * (b - a);
+  const c = gridHeight(ix + 1, iz + 1);
+  return c + (1 - u) * (b - c) + (1 - v) * (d - c);
+}
+
+/**
+ * Height of the surface you can see at a point: the road strip on a road, otherwise the ground
+ * mesh, whichever is on top. Wheels and feet stand on this so they never sink into what is drawn.
+ */
+export function surfaceHeight(x: number, z: number): number {
+  const ground = meshHeight(x, z);
+  return roadEdgeDistance(x, z) < 0 ? Math.max(ground, heightAt(x, z) + ROAD_LIFT) : ground;
+}

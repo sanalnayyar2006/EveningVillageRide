@@ -4,6 +4,8 @@ import { MARKET_STALLS, STALL_SIZE } from "../data/structures";
 import { PALETTE } from "../worldMaterials";
 import { onGround } from "../scenery/place";
 
+/** How far stall posts reach below the ground under the stall's centre. */
+const SUNK = 0.5;
 const PRODUCE = ["#f08c28", "#d23c28", "#5f9a35", "#e8c840", "#9b4a6a", "#f2d7a0"];
 
 /** Canopied stalls along the highway verge, piled with fruit and vegetables, hung with marigolds. */
@@ -19,13 +21,14 @@ export function buildMarket(b: GeometryBatch) {
         [-w / 2, -d / 2, 2.0],
         [w / 2, -d / 2, 2.0],
       ] as const) {
-        b.box([0.07, height, 0.07], [x, height / 2, z], PALETTE.wood);
+        // Posts are sunk into the ground, so a dip under one never leaves it hanging.
+        b.box([0.07, height + SUNK, 0.07], [x, (height - SUNK) / 2, z], PALETTE.wood);
       }
       b.box([w + 0.5, 0.05, d + 0.6], [0, 2.2, 0.1], stall.canopy, [0.12, 0, 0]);
       b.box([w + 0.5, 0.25, 0.04], [0, 2.1, d / 2 + 0.42], stall.canopy);
 
       b.box([w - 0.2, 0.08, d * 0.62], [0, 0.82, 0.25], PALETTE.wood);
-      b.box([w - 0.3, 0.78, 0.05], [0, 0.39, 0.25 + d * 0.3], PALETTE.darkWood);
+      b.box([w - 0.3, 0.78 + SUNK, 0.05], [0, (0.78 - SUNK) / 2, 0.25 + d * 0.3], PALETTE.darkWood);
 
       // Neat heaps of produce, one colour per heap.
       for (let heap = 0; heap < 3; heap++) {

@@ -6,7 +6,7 @@
  */
 
 import { headingTowards, localToWorld } from "./geometry";
-import { nearestRoad } from "./layout";
+import { nearestRoad, toVerge } from "./layout";
 import { px, pxLength, type Point } from "./mapSource";
 
 export interface Placement {
@@ -44,7 +44,11 @@ export const BENCHES = [
   { id: "pondBench", ...facingRoad(846, 612) },
   { id: "teaBench", ...facingRoad(672, 664) },
 ] as const;
-export const HAND_PUMP = at(752, 608, 0.8);
+/** Traced at the lane's edge; set back so its apron stays off the track. */
+export const HAND_PUMP = (() => {
+  const [x, z] = toVerge(...px(752, 608), 0.8);
+  return { x, z, rot: 0.8 };
+})();
 export const WELL = { ...at(900, 660, 0.3), radius: 1.3 } as const;
 
 export const TEA_STALL = { ...facingRoad(684, 648), w: 3.6, d: 2.6, h: 2.5 } as const;
@@ -80,10 +84,19 @@ export const WATER_TANK = {
 export const HOSPITAL = { ...facingRoad(512, 212), w: 10, d: 12, floorHeight: 3.3 } as const;
 
 /** The 220 kV substation south of the highway: a fenced yard of gantries and transformers. */
+/**
+ * The traced yard reaches onto the highway, so its north side is pulled back this far (m): the
+ * fence then stands on the verge instead of across the road.
+ */
+const SUBSTATION_SETBACK = 5;
 export const SUBSTATION = {
-  ...at(270, 733, -0.068),
+  ...(() => {
+    const traced = at(270, 733, -0.068);
+    const [x, z] = localToWorld(traced.x, traced.z, traced.rot, 0, SUBSTATION_SETBACK / 2);
+    return { x, z, rot: traced.rot };
+  })(),
   w: pxLength(210),
-  d: pxLength(195),
+  d: pxLength(195) - SUBSTATION_SETBACK,
   /** Control building, in the yard's local space. */
   building: { x: -27, z: -26, w: 20, d: 13, h: 5 },
 } as const;

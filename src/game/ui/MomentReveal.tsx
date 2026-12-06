@@ -43,7 +43,7 @@ function Card({ moment, daily }: { moment: NonNullable<LastShot["moment"]>; dail
 
   return (
     <motion.div
-      className="pointer-events-none absolute bottom-14 left-1/2 w-[min(30rem,80%)] -translate-x-1/2 rounded-lg bg-dusk-900/80 px-5 py-3 text-center text-dusk-50 shadow-2xl backdrop-blur-sm"
+      className="pointer-events-none absolute bottom-28 left-1/2 w-[min(30rem,80%)] -translate-x-1/2 rounded-lg bg-dusk-900/80 px-5 py-3 text-center text-dusk-50 shadow-2xl backdrop-blur-sm"
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0, transition: { delay: 0.3, duration: 0.4 } }}
       exit={{ opacity: 0, transition: { duration: 0.5 } }}

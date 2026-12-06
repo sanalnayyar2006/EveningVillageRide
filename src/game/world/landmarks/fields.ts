@@ -1,18 +1,13 @@
 import { mulberry32 } from "@/utils/math";
 import type { GeometryBatch } from "../batch";
-import { FIELDS } from "../data/layout";
 import { BULLOCK_CART, HAYSTACKS, SCARECROWS } from "../data/structures";
 import { PALETTE } from "../worldMaterials";
-import type { Point } from "../data/mapSource";
-import { heightAt, isInWater, roadEdgeDistance } from "../terrain";
+import { FIELD_WALLS } from "../data/walls";
 import { onGround } from "../scenery/place";
-
-/** Length of one stretch of wall; short enough to follow the ground. */
-const WALL_STEP = 2.4;
 
 /** Dry-stone walls along the field edges, haystacks, scarecrows and a resting bullock cart. Crops are in Crops.tsx. */
 export function buildFields(b: GeometryBatch) {
-  for (const field of FIELDS) buildWall(b, field.polygon);
+  buildWalls(b);
 
   for (const stack of HAYSTACKS) {
     onGround(b, stack.x, stack.z, 0, () => {
@@ -35,37 +30,15 @@ export function buildFields(b: GeometryBatch) {
   buildBullockCart(b);
 }
 
-/** A knee-high stone wall around a field, broken wherever a road or water crosses it. */
-function buildWall(b: GeometryBatch, polygon: Point[]) {
-  polygon.forEach(([ax, az], i) => {
-    const [bx, bz] = polygon[(i + 1) % polygon.length]!;
-    const length = Math.hypot(bx - ax, bz - az);
-    const pieces = Math.max(1, Math.round(length / WALL_STEP));
-    for (let p = 0; p < pieces; p++) {
-      const x0 = ax + ((bx - ax) * p) / pieces;
-      const z0 = az + ((bz - az) * p) / pieces;
-      const x1 = ax + ((bx - ax) * (p + 1)) / pieces;
-      const z1 = az + ((bz - az) * (p + 1)) / pieces;
-      const mx = (x0 + x1) / 2;
-      const mz = (z0 + z1) / 2;
-      if (roadEdgeDistance(mx, mz) < 0.8 || isInWater(mx, mz)) continue;
-      const y0 = heightAt(x0, z0);
-      const y1 = heightAt(x1, z1);
-      // Walls hold up the terrace edge, so they reach down to the lower side.
-      b.beam(
-        [x0, Math.min(y0, y1) + 0.15, z0],
-        [x1, Math.min(y0, y1) + 0.15, z1],
-        0.32,
-        PALETTE.darkStone,
-      );
-      b.beam(
-        [x0, Math.max(y0, y1) + 0.35, z0],
-        [x1, Math.max(y0, y1) + 0.35, z1],
-        0.26,
-        PALETTE.stone,
-      );
-    }
-  });
+/** The field walls: a footing course along the lower side of each stretch, a cap course above. */
+function buildWalls(b: GeometryBatch) {
+  for (const { x0, z0, y0, x1, z1, y1 } of FIELD_WALLS) {
+    // Walls hold up the terrace edge, so they reach down to the lower side.
+    const low = Math.min(y0, y1);
+    const high = Math.max(y0, y1);
+    b.beam([x0, low + 0.15, z0], [x1, low + 0.15, z1], 0.32, PALETTE.darkStone);
+    b.beam([x0, high + 0.35, z0], [x1, high + 0.35, z1], 0.26, PALETTE.stone);
+  }
 }
 
 function buildBullockCart(b: GeometryBatch) {

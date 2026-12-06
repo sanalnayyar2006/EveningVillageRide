@@ -7,7 +7,8 @@ import { onGround } from "../scenery/place";
 export function buildBusStop(b: GeometryBatch) {
   const { length, depth, height } = BUS_STOP;
   onGround(b, BUS_STOP.x, BUS_STOP.z, BUS_STOP.rot, () => {
-    b.box([length, 0.15, depth], [0, 0.075, 0], PALETTE.stone);
+    // The floor slab reaches into the ground, so a slight dip never shows a gap under it.
+    b.box([length, 0.55, depth], [0, -0.125, 0], PALETTE.stone);
     b.box([length, height, 0.2], [0, height / 2, -depth / 2], "#79b4be");
     b.box([length, 0.6, 0.22], [0, 0.3, -depth / 2], "#3e6f7a");
     for (const x of [-length / 2 + 0.1, length / 2 - 0.1]) {

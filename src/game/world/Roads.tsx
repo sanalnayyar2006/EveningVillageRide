@@ -4,11 +4,9 @@ import { useMemo } from "react";
 import { BufferAttribute, BufferGeometry } from "three";
 import { ROADS, type Road, type RoadSurface } from "./data/layout";
 import type { Point } from "./data/mapSource";
-import { heightAt } from "./terrain";
+import { ROAD_LIFT, heightAt } from "./terrain";
 import { WORLD_MATERIALS } from "./worldMaterials";
 
-/** Roads float this far above the terrain to avoid flickering against it. */
-const LIFT = 0.04;
 /** Sample spacing along a road, so the strip follows bumps in the ground. */
 const STEP = 2;
 const CAP_SEGMENTS = 16;
@@ -16,7 +14,7 @@ const CAP_SEGMENTS = 16;
 type Triangles = number[];
 
 function pushVertex(out: Triangles, x: number, z: number) {
-  out.push(x, heightAt(x, z) + LIFT, z);
+  out.push(x, heightAt(x, z) + ROAD_LIFT, z);
 }
 
 /** A strip of quads from `a` to `b`, draped over the terrain. */

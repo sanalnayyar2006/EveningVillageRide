@@ -2,6 +2,8 @@ import { Color, ExtrudeGeometry, Shape } from "three";
 import { mulberry32 } from "@/utils/math";
 import type { GeometryBatch } from "../batch";
 import { HOUSES, type HouseSpec } from "../data/layout";
+import { HOUSE_CHARPAIS } from "../data/props";
+import { heightAt } from "../terrain";
 import { PALETTE } from "../worldMaterials";
 import { onGround } from "./place";
 
@@ -94,10 +96,10 @@ function tiledRoof(b: GeometryBatch, house: HouseSpec, top: number) {
 /** The charpai model's jute weave is near black in evening light; warmed and lifted, it reads as rope. */
 const CHARPAI_TINT = new Color("#f2dcb0").multiplyScalar(1.6);
 
-function charpai(b: GeometryBatch, x: number, z: number, rotationY: number) {
+function charpai(b: GeometryBatch, x: number, y: number, z: number, rotationY: number) {
   b.prop(
     "prop.charpai",
-    [x, 0, z],
+    [x, y, z],
     rotationY,
     () => {
       b.box([0.95, 0.08, 1.9], [0, 0.42, 0], PALETTE.wood);
@@ -135,7 +137,8 @@ function buildHouse(b: GeometryBatch, house: HouseSpec, index: number) {
   b.prop("house.door", [doorX, PLINTH + 0.02, d / 2 + 0.085], 0, () =>
     b.box([0.85, 1.9, 0.12], [0, 0.95, -0.045], PALETTE.darkWood),
   );
-  b.box([1.4, PLINTH, 0.6], [doorX, PLINTH / 2, d / 2 + 0.5], PALETTE.stone);
+  // The step reaches down into the ground, in case it falls away in front of the door.
+  b.box([1.4, PLINTH + 1, 0.6], [doorX, PLINTH / 2 - 0.5, d / 2 + 0.5], PALETTE.stone);
 
   for (let floor = 0; floor < floors; floor++) {
     const y = PLINTH + h * floor + 1.65;
@@ -155,7 +158,12 @@ function buildHouse(b: GeometryBatch, house: HouseSpec, index: number) {
   if (house.roof === "flat") flatRoof(b, house, top, random() < 0.6);
   else tiledRoof(b, house, top);
 
-  if (random() < 0.4) charpai(b, w * 0.25, d / 2 + 1.8, Math.PI / 2 + (random() - 0.5) * 0.4);
+  // Out in front the ground may sit higher or lower than under the middle of the house.
+  for (const cot of HOUSE_CHARPAIS) {
+    if (cot.house !== index) continue;
+    const y = heightAt(cot.x, cot.z) - heightAt(house.x, house.z);
+    charpai(b, cot.local.x, y, cot.local.z, cot.local.rot);
+  }
 }
 
 export function buildHouses(b: GeometryBatch) {

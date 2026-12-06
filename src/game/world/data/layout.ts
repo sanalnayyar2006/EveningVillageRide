@@ -174,6 +174,18 @@ export function nearestRoad(x: number, z: number): RoadHit {
   return best;
 }
 
+/**
+ * A point moved straight out from the nearest road until it is at least `gap` metres clear of
+ * the tarmac, for things traced onto the road that really stand beside it.
+ */
+export function toVerge(x: number, z: number, gap: number): Point {
+  const road = nearestRoad(x, z);
+  if (road.edge >= gap) return [x, z];
+  const out = Math.hypot(x - road.x, z - road.z) || 1;
+  const push = gap - road.edge;
+  return [x + ((x - road.x) / out) * push, z + ((z - road.z) / out) * push];
+}
+
 // ---------------------------------------------------------------------------
 // Water
 

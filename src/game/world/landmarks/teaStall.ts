@@ -10,7 +10,8 @@ const JAR_COLOURS = ["#e3b04b", "#d96a3b", "#9bbf5a", "#e3b04b"];
 export function buildTeaStall(b: GeometryBatch) {
   const { w, d, h } = TEA_STALL;
   onGround(b, TEA_STALL.x, TEA_STALL.z, TEA_STALL.rot, () => {
-    b.box([w, 0.2, d], [0, 0.1, 0], PALETTE.stone);
+    // The floor slab reaches into the ground, so a slight dip never shows a gap under it.
+    b.box([w, 0.6, d], [0, -0.1, 0], PALETTE.stone);
     b.box([w, h, 0.12], [0, h / 2, -d / 2], "#e8d9b5");
     b.box([0.12, h, d], [-w / 2, h / 2, 0], "#e8d9b5");
     b.box([0.12, h, d], [w / 2, h / 2, 0], "#e8d9b5");
