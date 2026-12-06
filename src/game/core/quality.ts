@@ -9,11 +9,14 @@ const QUALITY = {
     /** MSAA samples in the post-processing buffers. */
     multisampling: 4,
     shadowMapSize: 2048,
+    /** Multiplies the distances where vegetation and props simplify or disappear. */
+    detailDistance: 1,
   },
   balanced: {
     maxDpr: 1,
     multisampling: 2,
     shadowMapSize: 1024,
+    detailDistance: 0.75,
   },
 } as const;
 

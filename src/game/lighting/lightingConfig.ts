@@ -18,7 +18,7 @@ export const GOLDEN_HOUR = {
   waterSky: "#e9b48c",
   waterSkyIntensity: 0.75,
   /** Three's Sky shader is very bright, so exposure is low and the lights compensate. */
-  exposure: 0.55,
+  exposure: 0.6,
   sky: { turbidity: 12, rayleigh: 4, mieCoefficient: 0.008, mieDirectionalG: 0.82 },
   /** Half-size of the square the sun's shadow map covers. */
   shadowExtent: 45,
@@ -74,5 +74,17 @@ export const GRADE = {
   saturation: 0.08,
   contrast: 0.06,
   vignetteOffset: 0.32,
-  vignetteDarkness: 0.5,
+  vignetteDarkness: 0.4,
+} as const;
+
+/**
+ * Image-based light from the sky (SkyEnvironment). Intensity at golden hour and at dusk;
+ * the hemisphere fill is scaled by `fillScale` so the two together aren't brighter than the
+ * fill alone used to be. `groundBrightness` scales the earth colour under the horizon.
+ */
+export const ENVIRONMENT = {
+  golden: 0.25,
+  dusk: 0.1,
+  fillScale: 0.8,
+  groundBrightness: 0.6,
 } as const;

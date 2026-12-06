@@ -3,6 +3,8 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import type { InstancedMesh } from "three";
+import { qualityFor } from "@/game/core/quality";
+import { useSettingsStore } from "@/store/settingsStore";
 
 /** One grid cell's worth of instances (trees, grass or crops), drawn in full when close. */
 export interface DetailCell {
@@ -38,9 +40,10 @@ const CHECK_SECONDS = 0.25;
 /** A cell must cross a threshold by this much (m) to switch, so it doesn't flicker on the line. */
 const HYSTERESIS = 4;
 
-function levelFor(group: DetailGroup, distance: number, current: Level): Level {
+/** `reach` scales the group's distances: lower quality settings draw detail less far out. */
+function levelFor(group: DetailGroup, distance: number, current: Level, reach: number): Level {
   const margin = (threshold: number, goingOut: boolean) =>
-    threshold + (goingOut ? HYSTERESIS : -HYSTERESIS);
+    threshold * reach + (goingOut ? HYSTERESIS : -HYSTERESIS);
   const farFrom = margin(group.farFrom, current === Level.Near);
   const hideFrom = margin(group.hideFrom, current !== Level.Hidden);
   if (distance < farFrom) return Level.Near;
@@ -90,6 +93,7 @@ export function DetailCells({ groups }: { groups: DetailGroup[] }) {
     sinceCheck.current = 0;
 
     const { x, z } = camera.position;
+    const reach = qualityFor(useSettingsStore.getState().highQuality).detailDistance;
     groups.forEach((group, g) => {
       const current = (levels.current[g] ??= group.cells.map(() => Level.Near));
       let farChanged = false;
@@ -97,7 +101,7 @@ export function DetailCells({ groups }: { groups: DetailGroup[] }) {
         // Distance to the nearest point of the cell, so nothing pops in right beside you.
         const dx = Math.max(cell.minX - x, 0, x - cell.maxX);
         const dz = Math.max(cell.minZ - z, 0, z - cell.maxZ);
-        const level = levelFor(group, Math.hypot(dx, dz), current[i]!);
+        const level = levelFor(group, Math.hypot(dx, dz), current[i]!, reach);
         if (level === current[i]) return;
         if (level === Level.Far || current[i] === Level.Far) farChanged = true;
         current[i] = level;

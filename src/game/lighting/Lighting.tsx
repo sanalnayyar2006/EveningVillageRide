@@ -13,7 +13,15 @@ import { useBikeStore } from "@/store/bikeStore";
 import { useEveningStore } from "@/store/eveningStore";
 import { useSettingsStore } from "@/store/settingsStore";
 import { smoothstep } from "@/utils/math";
-import { DUSK, GLOW, GOLDEN_HOUR as G, lightProgress, sunDirectionAt } from "./lightingConfig";
+import {
+  DUSK,
+  ENVIRONMENT,
+  GLOW,
+  GOLDEN_HOUR as G,
+  lightProgress,
+  sunDirectionAt,
+} from "./lightingConfig";
+import { SkyEnvironment } from "./SkyEnvironment";
 
 const GOLDEN_SUN = new Vector3(...G.sunDirection).normalize();
 const SUN_DISTANCE = 120;
@@ -47,7 +55,8 @@ function lightEnds(look: EveningLook): { from: LightEnd; to: LightEnd } {
     sunIntensity: light.sunIntensity * look.sun,
     sky: greyed(light.skyColor),
     ground: new Color(light.groundColor),
-    fill: light.hemisphereIntensity * look.fill,
+    // Part of the fill now comes from the sky environment (SkyEnvironment).
+    fill: light.hemisphereIntensity * look.fill * ENVIRONMENT.fillScale,
     fog: greyed(light.fogColor),
     fogNear: fog?.[0] ?? light.fogNear,
     fogFar: fog?.[1] ?? light.fogFar,
@@ -175,6 +184,7 @@ export function Lighting() {
           mieDirectionalG={G.sky.mieDirectionalG}
         />
       )}
+      <SkyEnvironment />
       <fog attach="fog" args={[G.fogColor, G.fogNear, G.fogFar]} />
       <hemisphereLight ref={fill} args={[G.skyColor, G.groundColor, G.hemisphereIntensity]} />
       <directionalLight
