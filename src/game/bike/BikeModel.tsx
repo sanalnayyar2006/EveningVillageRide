@@ -21,6 +21,7 @@ import { useWardrobeStore } from "@/store/wardrobeStore";
 import { BIKE_CONFIG } from "./bikeConfig";
 import { BIKE_POINTS, GRIP_LOCAL, HEAD_ANGLE } from "./bikeGeometry";
 import { BIKE_MATERIALS, BIKE_MATERIALS as mat } from "./bikeMaterials";
+import { Headlamp } from "./Headlamp";
 import { Rider, riderPosture, STOPPED_TILT } from "./Rider";
 
 const WHEEL_RADIUS = BIKE_CONFIG.wheelRadius;
@@ -297,6 +298,7 @@ function ModelBike({ model, parts, extra }: { model: LoadedModel; parts: PartsRe
   return (
     <group ref={holder}>
       <primitive object={scene} />
+      {steer && createPortal(<Headlamp />, steer)}
       {steer && extra === "basket" && createPortal(<Basket />, steer)}
     </group>
   );
@@ -393,6 +395,7 @@ function ProceduralBike({ parts, extra }: { parts: PartsRef; extra: Extra }) {
       {/* Steering assembly: tilted to the head tube angle, then turned by the steer angle. */}
       <group position={P.headBottom} rotation-x={-HEAD_ANGLE}>
         <group ref={steerGroup}>
+          <Headlamp />
           <Merged>
             <Tube from={POINTS.forkTopLeft} to={POINTS.forkAxleLeft} radius={0.013} />
             <Tube from={POINTS.forkTopRight} to={POINTS.forkAxleRight} radius={0.013} />

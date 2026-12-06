@@ -25,6 +25,8 @@ interface Orbit {
   preferredDistance: number;
   /** Actual distance this frame, shortened when scenery is in the way. */
   distance: number;
+  /** Extra pitch (radians) while a wall behind would push the camera too close. */
+  lift: number;
 }
 
 function applyLookInput(orbit: Orbit) {
@@ -67,6 +69,50 @@ function unobstructedDistance(
   return Math.max(CAM.minCollisionDistance, hit - CAM.collisionPadding);
 }
 
+/** Points `out` from the pivot towards the camera, for an orbit yaw and pitch. */
+function orbitDirection(out: Vector3, yaw: number, pitch: number) {
+  return out.set(
+    -Math.sin(yaw) * Math.cos(pitch),
+    Math.sin(pitch),
+    -Math.cos(yaw) * Math.cos(pitch),
+  );
+}
+
+/**
+ * The extra pitch the camera needs to keep a comfortable distance from the rider: none in the
+ * open, and over a wall or fence behind, the first step up that clears it (or, failing that,
+ * the one that gets furthest back).
+ */
+function wantedLift(
+  world: RapierWorld,
+  ray: RapierRay,
+  pivot: Vector3,
+  scratch: Vector3,
+  view: Orbit,
+): number {
+  const wanted = Math.min(view.preferredDistance, CAM.comfortDistance);
+  const at = (lift: number) =>
+    unobstructedDistance(
+      world,
+      ray,
+      pivot,
+      orbitDirection(scratch, view.yaw, Math.min(view.pitch + lift, CAM.maxLiftedPitch)),
+      wanted,
+    );
+  let best = 0;
+  let bestDistance = at(0);
+  if (bestDistance >= wanted) return 0;
+  for (const lift of CAM.liftSteps) {
+    const distance = at(lift);
+    if (distance >= wanted) return lift;
+    if (distance > bestDistance + 0.1) {
+      best = lift;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
 /**
  * Third-person follow camera. It lags behind turns, orbits on mouse drag,
  * zooms with the wheel, recenters by itself and never clips into scenery.
@@ -105,6 +151,7 @@ export function RideCamera() {
       pitch: CAM.pitch.default,
       preferredDistance: CAM.distance.default,
       distance: CAM.distance.default,
+      lift: 0,
     };
     const view = orbit.current;
 
@@ -118,20 +165,22 @@ export function RideCamera() {
     view.yaw += angleDelta(view.yaw, targetYaw) * damp(follow, dt);
 
     vec.pivot.set(bike.x, bike.y + CAM.targetHeight, bike.z);
-    vec.direction.set(
-      -Math.sin(view.yaw) * Math.cos(view.pitch),
-      Math.sin(view.pitch),
-      -Math.cos(view.yaw) * Math.cos(view.pitch),
+    const lift = wantedLift(world, ray, vec.pivot, vec.direction, view);
+    view.lift += (lift - view.lift) * damp(lift > view.lift ? CAM.liftRise : CAM.liftFall, dt);
+    orbitDirection(
+      vec.direction,
+      view.yaw,
+      Math.min(view.pitch + view.lift, Math.max(view.pitch, CAM.maxLiftedPitch)),
     );
 
+    // Lifted over a wall, stay close above the rider: further out along a steep line the
+    // camera would end up high over the roofs, or inside them.
+    const liftedDistance = Math.min(view.preferredDistance, CAM.comfortDistance);
+    const reach =
+      view.preferredDistance +
+      (liftedDistance - view.preferredDistance) * clamp(view.lift / CAM.liftSteps[0], 0, 1);
     // Snap in immediately when blocked, ease back out afterwards.
-    const allowed = unobstructedDistance(
-      world,
-      ray,
-      vec.pivot,
-      vec.direction,
-      view.preferredDistance,
-    );
+    const allowed = unobstructedDistance(world, ray, vec.pivot, vec.direction, reach);
     view.distance =
       allowed < view.distance
         ? allowed

@@ -365,15 +365,17 @@ function shell(document, primitive, jointNames, offset) {
 
 /** The kurta's tunic skirt, waist to knee in bind pose (m). Centre is a little behind the hips. */
 const SKIRT = {
-  top: 1.06,
+  top: 1.09,
   hem: 0.56,
   centerZ: -0.025,
-  radiusTop: [0.18, 0.15],
-  radiusHem: [0.245, 0.19],
-  /** The side slits open below this share of the length. */
-  slitFrom: 0.22,
+  // Cut roomy: the thighs come within 2 cm of a closer skirt, and spread on the pedals.
+  radiusTop: [0.2, 0.17],
+  radiusHem: [0.28, 0.23],
+  /** The side slits open below this share of the length: short, as higher up they gape wide
+   *  whenever a knee comes up on the pedal. */
+  slitFrom: 0.7,
   /** Half-width of each slit (radians around the body). */
-  slitHalfAngle: 0.2,
+  slitHalfAngle: 0.14,
   rows: 12,
   columns: 36,
 };
@@ -408,12 +410,14 @@ function kurtaSkirt(document, material, jointIndex) {
       const n = [Math.sin(angle) / rx, 0.15, Math.cos(angle) / rz];
       const length = Math.hypot(...n);
       normals.push(...n.map((k) => k / length));
-      // Part way to the thighs: the front then drapes down from the lap instead of riding up
-      // with the knee, and the back ends up tucked under the rider. By the slits the panels lie
-      // on the outside of the thighs, so there they follow the thighs closely.
-      const share = Math.cos(angle) > 0 ? 0.6 : 0.5;
+      // The front and sides go over to the thighs just below the waist: a half-way blend sits
+      // inside a thigh once it swings forward, and the leg shows through. The back stays with
+      // the pelvis longer, so a raised knee doesn't pull it off the seat.
+      const front = (1 + Math.cos(angle)) / 2;
+      const share = 0.6 + 0.4 * Math.max(Math.cos(angle), 0);
       const side = Math.sin(angle) ** 2;
-      const toThighs = smoothstep(0.08, 0.5, v) * (share + (0.95 - share) * side);
+      const ramp = smoothstep(0, 0.25, v) * front + smoothstep(0.1, 0.55, v) * (1 - front);
+      const toThighs = ramp * (share + (1 - share) * side);
       const left = Math.min(Math.max(0.5 + x / 0.16, 0), 1);
       joints.push(pelvis, thighL, thighR, 0);
       weights.push(1 - toThighs, toThighs * left, toThighs * (1 - left), 0);

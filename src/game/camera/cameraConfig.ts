@@ -27,6 +27,16 @@ export const RIDE_CAMERA = {
   /** Gap kept between the camera and whatever blocks its view. */
   collisionPadding: 0.35,
   minCollisionDistance: 0.9,
+  /**
+   * Pushed in closer than this by a wall behind, the camera rises over the rider instead,
+   * trying each extra pitch in turn, so the view never ends up inside the rider's back.
+   */
+  comfortDistance: 1.9,
+  liftSteps: [0.3, 0.6, 0.9],
+  maxLiftedPitch: 1.35,
+  /** How fast the camera rises over a wall, and settles back down once clear. */
+  liftRise: 6,
+  liftFall: 1.5,
   /** Ease back out slowly after an obstruction so the camera never pops. */
   distanceRecover: 2.5,
   groundClearance: 0.35,
