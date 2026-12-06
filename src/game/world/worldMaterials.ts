@@ -1,6 +1,6 @@
 import { MeshStandardMaterial } from "three";
 import { addWindSway } from "@/game/ambient/wind";
-import { addGroundDetail } from "./groundShader";
+import { addBuildingDetail, addGroundDetail } from "./detailShader";
 import { addWaterSurface } from "./waterShader";
 
 // Shared materials for the village. Most scenery is vertex-coloured, so one material covers it.
@@ -8,7 +8,9 @@ import { addWaterSurface } from "./waterShader";
 export const WORLD_MATERIALS = {
   /** Matte painted walls, wood, stone, foliage: anything coloured per vertex. */
   painted: new MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }),
-  /** The terrain: painted like the rest, with surface detail by ground type (groundShader.ts). */
+  /** Houses and landmarks: painted, with wall and roof detail by surface (detailShader.ts). */
+  building: new MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }),
+  /** The terrain: painted like the rest, with surface detail by ground type (detailShader.ts). */
   ground: new MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }),
   /** Same, but for instanced meshes whose per-instance colour tints the vertex colour. */
   instanced: new MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
@@ -36,6 +38,7 @@ export const WORLD_MATERIALS = {
 addWindSway(WORLD_MATERIALS.instanced);
 addWaterSurface(WORLD_MATERIALS.water);
 addGroundDetail(WORLD_MATERIALS.ground, "terrain");
+addBuildingDetail(WORLD_MATERIALS.building);
 addGroundDetail(WORLD_MATERIALS.asphalt, { road: "asphalt" });
 addGroundDetail(WORLD_MATERIALS.dirtRoad, { road: "dirt" });
 

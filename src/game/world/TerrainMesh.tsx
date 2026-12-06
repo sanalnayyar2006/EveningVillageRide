@@ -40,7 +40,7 @@ const fieldAt = (x: number, z: number) =>
 const STREAM_AREA = boundsOf(STREAM.points, STREAM.bedHalfWidth + 3);
 
 /**
- * How much of each surface's detail texture (groundShader.ts) shows at a point:
+ * How much of each surface's detail texture (detailShader.ts) shows at a point:
  * field soil, worn earth, stream pebbles, gravel. Grass is whatever is left over.
  */
 const FIELD_SOIL: Record<FieldUse, number> = {

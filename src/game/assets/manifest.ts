@@ -17,13 +17,14 @@ export type ModelSlot =
   | "tree.tall"
   | "grass.tuft"
   | "flower"
-  // Phase 3: props
+  // Phase 3: props and house parts, placed by the scenery builders (GeometryBatch.prop)
   | "prop.charpai"
   | "prop.cart"
-  | "prop.pot"
-  | "prop.bench"
   | "prop.crate"
-  | "prop.barrel";
+  | "prop.handpump"
+  | "house.window"
+  | "house.door"
+  | "house.shutters";
 
 /**
  * Slots that can be filled with an image.
@@ -32,8 +33,9 @@ export type ModelSlot =
  * the painted ground colour is multiplied by them, so they add texture, not colour.
  *   terrain.detail  R grass, G field soil, B worn earth, A stream pebbles
  *   road.detail     R asphalt, G dirt road, B rock, A gravel
+ *   building.detail R plaster, G wood, B stone, A roof tiles (houses and landmarks)
  */
-export type TextureSlot = "terrain.detail" | "road.detail" | "house.trim" | "env.sunset";
+export type TextureSlot = "terrain.detail" | "road.detail" | "building.detail" | "env.sunset";
 
 export interface ModelEntry {
   /** Path under public/, e.g. "/assets/models/bike.v1.glb". */
@@ -47,6 +49,11 @@ export interface ModelEntry {
   /**
    * Vegetation slots (tree.*, grass.tuft, flower) treat each top-level node of the file as one
    * variant, drawn at its own position and scale, with its base at the origin and +Y up.
+   *
+   * Props face +Z with their pivot where the game places them: furniture and carts stand
+   * centred on the origin; a house.window is centred on it with the wall face at z = 0; a
+   * house.door is centred in x with its bottom on the origin and the wall face at z = 0.
+   * Windows are tinted with the house's trim colour.
    *
    * Maps the names the game looks for (e.g. "wheelFront") to node names in the file, for
    * models whose parts are named differently. Unmapped names are looked up as they are.
@@ -75,10 +82,22 @@ export const MODELS: Partial<Record<ModelSlot, ModelEntry>> = {
   "tree.tall": { url: "/assets/models/nature-tree-tall.v1.glb" },
   "grass.tuft": { url: "/assets/models/nature-grass.v1.glb" },
   flower: { url: "/assets/models/nature-flowers.v1.glb" },
+  // Fitted to the procedural props' sizes by `pnpm assets:prepare props`.
+  // "The Indian Charpai Khat" and "Handpump Indian style" by nayanpachori19 (CC-BY 4.0).
+  "prop.charpai": { url: "/assets/models/prop-charpai.v1.glb" },
+  "prop.handpump": { url: "/assets/models/prop-handpump.v1.glb" },
+  // Quaternius' Medieval Village MegaKit (CC0).
+  "prop.cart": { url: "/assets/models/prop-cart.v1.glb" },
+  "prop.crate": { url: "/assets/models/prop-crate.v1.glb" },
+  "house.window": { url: "/assets/models/prop-window.v1.glb" },
+  "house.door": { url: "/assets/models/prop-door.v1.glb" },
+  "house.shutters": { url: "/assets/models/prop-shutters.v1.glb" },
 };
 
 export const TEXTURES: Partial<Record<TextureSlot, TextureEntry>> = {
   // Grey detail from Poly Haven ground textures (CC0), built by `pnpm assets:prepare nature`.
   "terrain.detail": { url: "/assets/textures/terrain-detail.v1.webp", colorSpace: "linear" },
   "road.detail": { url: "/assets/textures/road-detail.v1.webp", colorSpace: "linear" },
+  // From Poly Haven wall and roof textures (CC0), built by `pnpm assets:prepare props`.
+  "building.detail": { url: "/assets/textures/building-detail.v1.webp", colorSpace: "linear" },
 };

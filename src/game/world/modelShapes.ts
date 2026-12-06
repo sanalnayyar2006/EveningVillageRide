@@ -15,8 +15,11 @@ import { addWindSway } from "@/game/ambient/wind";
 import type { LoadedModel } from "@/game/assets/useAsset";
 import type { ShapePart } from "./instancing";
 
-/** Each file material gets one game copy with wind sway, shared by every slot that uses it. */
-const swaying = new Map<string, MeshStandardMaterial>();
+/** How a model's materials are adapted: plants sway and light from both sides, props don't. */
+export type ModelKind = "foliage" | "solid";
+
+/** Each file material gets one game copy per kind, shared by every slot that uses it. */
+const adapted = new Map<string, MeshStandardMaterial>();
 
 /**
  * Leaf cards and grass blades are double-sided, and three.js flips the normal on the back face,
@@ -37,20 +40,39 @@ function litFromBothSides(material: MeshStandardMaterial) {
   material.customProgramCacheKey = () => "foliage";
 }
 
-function swayingMaterial(source: Material): MeshStandardMaterial {
-  const key = source.uuid;
-  let material = swaying.get(key);
+function gameMaterial(source: Material, kind: ModelKind): MeshStandardMaterial {
+  const key = `${source.uuid}:${kind}`;
+  let material = adapted.get(key);
   if (!material) {
-    material =
-      source instanceof MeshStandardMaterial
-        ? source.clone()
-        : new MeshStandardMaterial({ color: "#6f8f3d" });
+    // Always a plain standard material: a physical one with transmission (glass, a woven
+    // charpai) makes three.js render the whole scene a second time every frame.
+    material = new MeshStandardMaterial({ color: "#6f8f3d" });
+    if (source instanceof MeshStandardMaterial) {
+      MeshStandardMaterial.prototype.copy.call(material, source);
+    } else {
+      // Unlit (MeshBasicMaterial) and other kinds: keep the colour, texture and cut-out.
+      const basic = source as Partial<MeshStandardMaterial>;
+      if (basic.color) material.color.copy(basic.color);
+      material.map = basic.map ?? null;
+      material.alphaMap = basic.alphaMap ?? null;
+      material.alphaTest = basic.alphaTest ?? 0;
+      material.transparent = basic.transparent ?? false;
+      material.vertexColors = basic.vertexColors ?? false;
+      material.side = source.side;
+    }
+    // Blending is swapped for a cut-out, so instances sort and shadow like everything else.
+    if (material.transparent) {
+      material.transparent = false;
+      material.alphaTest = Math.max(material.alphaTest, 0.5);
+    }
     // Matte and non-metallic, like the rest of the painted village.
     material.roughness = 0.92;
     material.metalness = 0;
-    addWindSway(material);
-    litFromBothSides(material);
-    swaying.set(key, material);
+    if (kind === "foliage") {
+      addWindSway(material);
+      litFromBothSides(material);
+    }
+    adapted.set(key, material);
   }
   return material;
 }
@@ -83,7 +105,7 @@ function entryMatrix(model: LoadedModel): Matrix4 {
 }
 
 /** All of one variant's meshes, baked into its space and merged into one geometry per material. */
-function variantParts(variant: Object3D, place: Matrix4): ShapePart[] {
+function variantParts(variant: Object3D, place: Matrix4, kind: ModelKind): ShapePart[] {
   const byMaterial = new Map<Material, BufferGeometry[]>();
   variant.updateWorldMatrix(true, true);
   // The variant's own rotation and scale are part of its shape (they size the plant); its
@@ -99,7 +121,7 @@ function variantParts(variant: Object3D, place: Matrix4): ShapePart[] {
     geometry.applyMatrix4(new Matrix4().multiplyMatrices(toShape, object.matrixWorld));
     geometry.applyMatrix4(place);
     const materials = Array.isArray(object.material) ? object.material : [object.material];
-    const material = swayingMaterial(materials[0]!);
+    const material = gameMaterial(materials[0]!, kind);
     const list = byMaterial.get(material) ?? [];
     list.push(geometry);
     byMaterial.set(material, list);
@@ -114,12 +136,13 @@ function variantParts(variant: Object3D, place: Matrix4): ShapePart[] {
 }
 
 /**
- * The variants of a vegetation model: one list of parts (e.g. bark and leaves) per top-level
- * node of the file, sized as the file has them with the manifest entry's transform on top.
+ * The variants of a model for instancing: one list of parts (e.g. bark and leaves) per
+ * top-level node of the file, sized as the file has them with the manifest entry's transform
+ * on top. A file with one top-level node is a single variant.
  */
-export function vegetationVariants(model: LoadedModel): ShapePart[][] {
+export function modelVariants(model: LoadedModel, kind: ModelKind): ShapePart[][] {
   const place = entryMatrix(model);
-  return model.gltf.scene.children.map((variant) => variantParts(variant, place));
+  return model.gltf.scene.children.map((variant) => variantParts(variant, place, kind));
 }
 
 /** Picks a variant for a spot on the map, the same one every time. */

@@ -11,17 +11,17 @@ pnpm install
 pnpm dev        # http://localhost:3000
 ```
 
-| Script                  | What it does                                                           |
-| ----------------------- | ---------------------------------------------------------------------- |
-| `pnpm dev`              | Development server                                                     |
-| `pnpm build`            | Production build                                                       |
-| `pnpm typecheck`        | Strict TypeScript check                                                |
-| `pnpm lint`             | ESLint                                                                 |
-| `pnpm format`           | Prettier                                                               |
-| `pnpm assets`           | Optimise raw assets                                                    |
-| `pnpm assets:fetch`     | Download picked assets                                                 |
-| `pnpm assets:sketchfab` | Download picked Sketchfab models (asks for your API token)             |
-| `pnpm assets:prepare`   | Build the rider, bike, vegetation and ground detail from the downloads |
+| Script                  | What it does                                                                   |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| `pnpm dev`              | Development server                                                             |
+| `pnpm build`            | Production build                                                               |
+| `pnpm typecheck`        | Strict TypeScript check                                                        |
+| `pnpm lint`             | ESLint                                                                         |
+| `pnpm format`           | Prettier                                                                       |
+| `pnpm assets`           | Optimise raw assets                                                            |
+| `pnpm assets:fetch`     | Download picked assets                                                         |
+| `pnpm assets:sketchfab` | Download picked Sketchfab models (asks for your API token)                     |
+| `pnpm assets:prepare`   | Build the rider, bike, vegetation, props and surface detail from the downloads |
 
 A Husky pre-commit hook runs lint-staged and the type check.
 
@@ -36,7 +36,9 @@ Anything the game draws can come from a file instead of code. Each item is a slo
 
 Name the parts the game animates (for example `wheelFront`) in Blender, or map them with the entry's `nodes` field. Their pivots are kept as exported. A bike needs `frame`, `steer` (tilted back along the head tube), `wheelFront` (inside `steer`), `wheelRear`, `crank` (right arm pointing down) and `pedalL`/`pedalR` (inside `crank`), placed to match `BIKE_POINTS` in [`bikeGeometry.ts`](src/game/bike/bikeGeometry.ts); materials named `frame`, `chrome`, `tire` or `rubber` use the game's own, so the frame takes the wardrobe colour.
 
-Vegetation slots (`tree.round`, `tree.tall`, `grass.tuft`, `flower`) treat each top-level node of the file as a variant, base at the origin and sized for instance scale 1 (a round tree about 6 m tall, a tall one 8 m, grass 0.5 m); instances are shared out between the variants, and far-off trees always use the procedural low-poly stand-in. The `terrain.detail` and `road.detail` textures are grey, one surface per channel (see the manifest), and multiply the painted ground colour, so they add texture without changing the map's colours.
+Vegetation slots (`tree.round`, `tree.tall`, `grass.tuft`, `flower`) treat each top-level node of the file as a variant, base at the origin and sized for instance scale 1 (a round tree about 6 m tall, a tall one 8 m, grass 0.5 m); instances are shared out between the variants, and far-off trees always use the procedural low-poly stand-in. The `terrain.detail` and `road.detail` textures are grey, one surface per channel (see the manifest), and multiply the painted ground colour, so they add texture without changing the map's colours. `building.detail` does the same for houses and landmarks (plaster, wood, stone, roof tiles), chosen per part by `GeometryBatch.surface()` or by palette colour.
+
+Props are placed by the scenery builders with `GeometryBatch.prop(slot, at, rotationY, fallback)`: with a file in the slot the model is instanced there, otherwise the fallback builds the procedural version. Prop files face +Z, sized like the procedural version, with the pivot described in the manifest (`pnpm assets:prepare props` fits downloads this way; `pnpm assets --texture-size=512 prop-` keeps their textures small).
 
 ## Stack
 

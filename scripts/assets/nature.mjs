@@ -157,7 +157,7 @@ async function detailChannel(path) {
   return out;
 }
 
-async function buildDetail(src, file, channels) {
+export async function buildDetail(src, file, channels) {
   const greys = await Promise.all(
     channels.map((c) => detailChannel(join(src, "textures", `${c}-color.jpg`))),
   );

@@ -48,7 +48,9 @@ function powerPole(b: GeometryBatch) {
 export function buildProps(b: GeometryBatch) {
   for (const spot of BENCHES) onGround(b, spot.x, spot.z, spot.rot, () => bench(b));
   onGround(b, WELL.x, WELL.z, WELL.rot, () => well(b));
-  onGround(b, HAND_PUMP.x, HAND_PUMP.z, HAND_PUMP.rot, () => handPump(b));
+  onGround(b, HAND_PUMP.x, HAND_PUMP.z, HAND_PUMP.rot, () =>
+    b.prop("prop.handpump", [0, 0, 0], 0, () => handPump(b)),
+  );
   for (const lamp of STREET_LAMPS) onGround(b, lamp.x, lamp.z, lamp.rot, () => streetLamp(b));
   for (const pole of POWER_POLES) onGround(b, pole.x, pole.z, pole.rot, () => powerPole(b));
 }

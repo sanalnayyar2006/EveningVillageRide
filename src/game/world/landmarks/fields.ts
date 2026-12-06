@@ -70,7 +70,13 @@ function buildWall(b: GeometryBatch, polygon: Point[]) {
 
 function buildBullockCart(b: GeometryBatch) {
   const random = mulberry32(9);
-  onGround(b, BULLOCK_CART.x, BULLOCK_CART.z, BULLOCK_CART.rot, () => {
+  onGround(b, BULLOCK_CART.x, BULLOCK_CART.z, BULLOCK_CART.rot, () =>
+    b.prop("prop.cart", [0, 0, 0.6], 0, () => proceduralCart(b, random)),
+  );
+}
+
+function proceduralCart(b: GeometryBatch, random: () => number) {
+  b.group([0, 0, -0.6], 0, () => {
     b.box([1.5, 0.12, 2.4], [0, 1.0, 0], PALETTE.wood);
     for (const side of [-1, 1]) b.box([0.08, 0.35, 2.4], [side * 0.72, 1.2, 0], PALETTE.darkWood);
     for (const side of [-1, 1]) {

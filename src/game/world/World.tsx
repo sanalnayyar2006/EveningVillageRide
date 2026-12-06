@@ -1,7 +1,7 @@
 "use client";
 
 import { Crops } from "./Crops";
-import { GroundDetail } from "./GroundDetail";
+import { DetailTextures } from "./DetailTextures";
 import { Horizon } from "./Horizon";
 import { PowerLines } from "./PowerLines";
 import { Roads } from "./Roads";
@@ -18,7 +18,7 @@ export function World() {
     <>
       <Horizon />
       <TerrainMesh />
-      <GroundDetail />
+      <DetailTextures />
       <Water />
       <Roads />
       <Scenery />

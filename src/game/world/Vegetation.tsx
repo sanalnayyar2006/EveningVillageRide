@@ -13,7 +13,7 @@ import {
   type ShapePart,
 } from "./instancing";
 import { heightAt } from "./terrain";
-import { variantAt, vegetationVariants } from "./vegetationModels";
+import { variantAt, modelVariants } from "./modelShapes";
 import { PALETTE, WORLD_MATERIALS } from "./worldMaterials";
 
 // Procedural tree, grass and flower shapes at scale 1, drawn when their slot in the asset
@@ -134,7 +134,7 @@ export function Vegetation() {
     const variantsFor = (slot: (typeof SLOTS)[number], fallback: () => BufferGeometry) => {
       const model = models[slot];
       if (!model) return [[procedural(fallback())]];
-      const variants = vegetationVariants(model);
+      const variants = modelVariants(model, "foliage");
       for (const part of variants.flat()) keep(part.geometry);
       return variants;
     };

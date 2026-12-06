@@ -5,8 +5,9 @@
 //   assets-src/textures/*.png|jpg ->  public/assets/textures/*.webp
 //   assets-src/env/*.hdr          ->  public/assets/env/*.hdr      (copied as is)
 //
-// Usage: pnpm assets [--simplify] [name-filter]
-//   --simplify   also reduce triangle counts (off by default: it can damage hero models)
+// Usage: pnpm assets [--simplify] [--texture-size=N] [name-filter]
+//   --simplify        also reduce triangle counts (off by default: it can damage hero models)
+//   --texture-size=N  longest side (px) of textures inside models (default 1024; 512 suits props)
 //
 // Files are skipped when the output is newer than the source. Other formats (FBX, OBJ, .blend)
 // should be exported to glTF from Blender first.
@@ -32,7 +33,8 @@ const SRC = join(ROOT, "assets-src");
 const OUT = join(ROOT, "public/assets");
 
 /** Longest texture side (px) inside models, and for standalone tiling textures. */
-const MODEL_TEXTURE_SIZE = 1024;
+const textureSizeArg = process.argv.find((a) => a.startsWith("--texture-size="));
+const MODEL_TEXTURE_SIZE = textureSizeArg ? Number(textureSizeArg.split("=")[1]) : 1024;
 const TILE_TEXTURE_SIZE = 1024;
 /** Above these, a warning is printed (see the budgets in the asset plan). */
 const BUDGET = { modelBytes: 3_000_000, modelTriangles: 30_000, textureBytes: 600_000 };
