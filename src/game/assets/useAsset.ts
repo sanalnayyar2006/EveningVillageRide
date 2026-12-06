@@ -43,6 +43,44 @@ export function useModel(slot: ModelSlot): LoadedModel {
   };
 }
 
+const loadedSets = new Map<
+  string,
+  { gltfs: GLTF[]; models: Partial<Record<ModelSlot, LoadedModel>> }
+>();
+
+/**
+ * Loads every listed slot of `slots` at once; slots with no file are left out of the result,
+ * so the caller draws its procedural version for those.
+ */
+export function useModels<S extends ModelSlot>(
+  slots: readonly S[],
+): Partial<Record<S, LoadedModel>> {
+  const present = slots.filter(hasModel);
+  const gltfs = useGLTF(
+    present.map((slot) => MODELS[slot]!.url),
+    USE_DRACO,
+    USE_MESHOPT,
+  ) as unknown as GLTF[];
+  // The same object back while the files are the same, so callers can memoise on it.
+  const key = present.join("|");
+  const cached = loadedSets.get(key);
+  if (cached && cached.gltfs.every((gltf, i) => gltf === gltfs[i])) {
+    return cached.models as Partial<Record<S, LoadedModel>>;
+  }
+  const out: Partial<Record<S, LoadedModel>> = {};
+  present.forEach((slot, i) => {
+    const entry = MODELS[slot]!;
+    const gltf = gltfs[i]!;
+    out[slot] = {
+      gltf,
+      entry,
+      node: (name) => gltf.scene.getObjectByName(entry.nodes?.[name] ?? name),
+    };
+  });
+  loadedSets.set(key, { gltfs, models: out });
+  return out;
+}
+
 /** Applies the entry's scale, turn and offset to an object holding the model. */
 export function applyEntryTransform(target: Object3D, entry: ModelEntry) {
   target.scale.setScalar(entry.scale ?? 1);

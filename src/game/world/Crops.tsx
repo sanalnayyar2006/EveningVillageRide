@@ -111,9 +111,8 @@ export function Crops() {
       return createDetailGroup(
         {
           name: `crop:${crop}`,
-          near,
-          far,
-          material: WORLD_MATERIALS.instanced,
+          near: [{ geometry: near, material: WORLD_MATERIALS.instanced }],
+          far: { geometry: far, material: WORLD_MATERIALS.instanced },
           castShadow: false,
           farFrom: DETAIL_DISTANCE,
           hideFrom: DRAW_DISTANCE,

@@ -39,6 +39,44 @@ const fieldAt = (x: number, z: number) =>
 
 const STREAM_AREA = boundsOf(STREAM.points, STREAM.bedHalfWidth + 3);
 
+/**
+ * How much of each surface's detail texture (groundShader.ts) shows at a point:
+ * field soil, worn earth, stream pebbles, gravel. Grass is whatever is left over.
+ */
+const FIELD_SOIL: Record<FieldUse, number> = {
+  wheat: 1,
+  mustard: 1,
+  fallow: 1,
+  paddy: 0.5,
+  orchard: 0,
+};
+
+function groundMix(x: number, z: number, out: Float32Array, offset: number) {
+  let soil = 0;
+  let earth = 0;
+  let pebbles = 0;
+  let gravel = 0;
+  const field = fieldAt(x, z);
+  if (field) soil = FIELD_SOIL[field.use] * 0.85;
+  if (inPolygon(x, z, SUBSTATION_YARD)) gravel = 0.9;
+  earth = 1 - smoothstep(-0.5, 2, roadEdgeDistance(x, z));
+  if (inBounds(x, z, STREAM_AREA)) {
+    const fromStream = nearestOnPolyline(x, z, STREAM.points).distance;
+    pebbles = 1 - smoothstep(STREAM.bedHalfWidth - 1.5, STREAM.bedHalfWidth + 1.5, fromStream);
+  }
+  earth = Math.max(
+    earth,
+    1 - smoothstep(POND.radius, POND.radius + 2.5, Math.hypot(x - POND.x, z - POND.z)),
+  );
+  // Later layers cover earlier ones, as in groundColor().
+  gravel *= 1 - earth;
+  soil *= (1 - earth) * (1 - gravel);
+  earth *= 1 - pebbles;
+  soil *= 1 - pebbles;
+  gravel *= 1 - pebbles;
+  out.set([soil, earth, pebbles, gravel], offset);
+}
+
 /** Pick the ground colour for a point: grass by default, with soil, earth and stone where they belong. */
 function groundColor(x: number, z: number, out: Color): Color {
   const patchiness = 0.5 + 0.5 * Math.sin(x * 0.11) * Math.cos(z * 0.09 + 1.3);
@@ -68,7 +106,7 @@ function groundColor(x: number, z: number, out: Color): Color {
   return out;
 }
 
-/** The village ground: one mesh shaped by heightAt() and coloured per vertex. */
+/** The village ground: one mesh shaped by heightAt(), coloured and textured per vertex. */
 export function TerrainMesh() {
   const geometry = useMemo(() => {
     const size = WORLD.extent * 2;
@@ -77,6 +115,7 @@ export function TerrainMesh() {
 
     const positions = plane.getAttribute("position");
     const colors = new Float32Array(positions.count * 3);
+    const mix = new Float32Array(positions.count * 4);
     const color = new Color();
     for (let i = 0; i < positions.count; i++) {
       const x = positions.getX(i);
@@ -84,11 +123,13 @@ export function TerrainMesh() {
       const height = heightAt(x, z);
       positions.setY(i, height);
       groundColor(x, z, color).toArray(colors, i * 3);
+      groundMix(x, z, mix, i * 4);
     }
     plane.setAttribute("color", new BufferAttribute(colors, 3));
+    plane.setAttribute("groundMix", new BufferAttribute(mix, 4));
     plane.computeVertexNormals();
     return plane;
   }, []);
 
-  return <mesh geometry={geometry} material={WORLD_MATERIALS.painted} receiveShadow />;
+  return <mesh geometry={geometry} material={WORLD_MATERIALS.ground} receiveShadow />;
 }

@@ -46,13 +46,18 @@ function createInstances(
   return mesh;
 }
 
+/** One geometry and the material it's drawn with; a model with bark and leaves has two. */
+export interface ShapePart {
+  geometry: BufferGeometry;
+  material: Material;
+}
+
 /** How one kind of instance is drawn at each distance (see DetailCells). */
 export interface DetailedShape {
   name: string;
-  near: BufferGeometry;
-  /** Simpler geometry for far away, or null to draw nothing there. */
-  far: BufferGeometry | null;
-  material: Material;
+  near: ShapePart[];
+  /** Simpler version for far away, or null to draw nothing there. */
+  far: ShapePart | null;
   /** Only the near version casts shadows: the shadow map covers just the area round the rider. */
   castShadow: boolean;
   farFrom: number;
@@ -78,8 +83,11 @@ export function createDetailGroup(
   }
 
   const cells = [...groups.values()].map((group) => {
-    const near = createInstances(shape.near, shape.material, group, shape.castShadow);
-    near.name = shape.name;
+    const near = shape.near.map((part) => {
+      const mesh = createInstances(part.geometry, part.material, group, shape.castShadow);
+      mesh.name = shape.name;
+      return mesh;
+    });
     return {
       minX: Math.min(...group.map((s) => s.x)),
       maxX: Math.max(...group.map((s) => s.x)),
@@ -91,7 +99,7 @@ export function createDetailGroup(
 
   let far: InstancedMesh | null = null;
   if (shape.far) {
-    far = createInstances(shape.far, shape.material, specs, false);
+    far = createInstances(shape.far.geometry, shape.far.material, specs, false);
     far.name = `${shape.name}:far`;
     far.count = 0;
     far.visible = false;

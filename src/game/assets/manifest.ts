@@ -25,15 +25,15 @@ export type ModelSlot =
   | "prop.crate"
   | "prop.barrel";
 
-/** Slots that can be filled with an image. */
-export type TextureSlot =
-  | "terrain.grass"
-  | "terrain.earth"
-  | "terrain.rock"
-  | "road.asphalt"
-  | "road.dirt"
-  | "house.trim"
-  | "env.sunset";
+/**
+ * Slots that can be filled with an image.
+ *
+ * The two detail textures are grey (mid-grey = no change) and hold one surface per channel;
+ * the painted ground colour is multiplied by them, so they add texture, not colour.
+ *   terrain.detail  R grass, G field soil, B worn earth, A stream pebbles
+ *   road.detail     R asphalt, G dirt road, B rock, A gravel
+ */
+export type TextureSlot = "terrain.detail" | "road.detail" | "house.trim" | "env.sunset";
 
 export interface ModelEntry {
   /** Path under public/, e.g. "/assets/models/bike.v1.glb". */
@@ -45,6 +45,9 @@ export interface ModelEntry {
   /** Shift (m) applied after scale and rotation, e.g. to put the feet on the ground. */
   offset?: [number, number, number];
   /**
+   * Vegetation slots (tree.*, grass.tuft, flower) treat each top-level node of the file as one
+   * variant, drawn at its own position and scale, with its base at the origin and +Y up.
+   *
    * Maps the names the game looks for (e.g. "wheelFront") to node names in the file, for
    * models whose parts are named differently. Unmapped names are looked up as they are.
    */
@@ -66,6 +69,16 @@ export const MODELS: Partial<Record<ModelSlot, ModelEntry>> = {
   // Quaternius' Universal Base Characters body (CC0), dressed and given the Animation Library's
   // riding clip by `pnpm assets:prepare`.
   rider: { url: "/assets/models/rider.v3.glb" },
+  // Quaternius' Stylized Nature MegaKit (CC0), sized and grouped into variants by
+  // `pnpm assets:prepare nature`.
+  "tree.round": { url: "/assets/models/nature-tree-round.v1.glb" },
+  "tree.tall": { url: "/assets/models/nature-tree-tall.v1.glb" },
+  "grass.tuft": { url: "/assets/models/nature-grass.v1.glb" },
+  flower: { url: "/assets/models/nature-flowers.v1.glb" },
 };
 
-export const TEXTURES: Partial<Record<TextureSlot, TextureEntry>> = {};
+export const TEXTURES: Partial<Record<TextureSlot, TextureEntry>> = {
+  // Grey detail from Poly Haven ground textures (CC0), built by `pnpm assets:prepare nature`.
+  "terrain.detail": { url: "/assets/textures/terrain-detail.v1.webp", colorSpace: "linear" },
+  "road.detail": { url: "/assets/textures/road-detail.v1.webp", colorSpace: "linear" },
+};

@@ -10,7 +10,8 @@ export interface DetailCell {
   maxX: number;
   minZ: number;
   maxZ: number;
-  near: InstancedMesh;
+  /** One mesh per part of the shape (e.g. bark and leaves), all holding the same instances. */
+  near: InstancedMesh[];
 }
 
 /**
@@ -53,10 +54,11 @@ function fillFar(group: DetailGroup, levels: Level[]): void {
   let count = 0;
   group.cells.forEach((cell, i) => {
     if (levels[i] !== Level.Far) return;
-    const n = cell.near.count;
-    far.instanceMatrix.array.set(cell.near.instanceMatrix.array, count * 16);
-    if (far.instanceColor && cell.near.instanceColor) {
-      far.instanceColor.array.set(cell.near.instanceColor.array, count * 3);
+    const near = cell.near[0]!;
+    const n = near.count;
+    far.instanceMatrix.array.set(near.instanceMatrix.array, count * 16);
+    if (far.instanceColor && near.instanceColor) {
+      far.instanceColor.array.set(near.instanceColor.array, count * 3);
     }
     count += n;
   });
@@ -75,7 +77,7 @@ export function DetailCells({ groups }: { groups: DetailGroup[] }) {
   useEffect(
     () => () => {
       for (const group of groups) {
-        for (const cell of group.cells) cell.near.dispose();
+        for (const cell of group.cells) for (const mesh of cell.near) mesh.dispose();
         group.far?.dispose();
       }
     },
@@ -99,7 +101,7 @@ export function DetailCells({ groups }: { groups: DetailGroup[] }) {
         if (level === current[i]) return;
         if (level === Level.Far || current[i] === Level.Far) farChanged = true;
         current[i] = level;
-        cell.near.visible = level === Level.Near;
+        for (const mesh of cell.near) mesh.visible = level === Level.Near;
       });
       if (farChanged) fillFar(group, current);
     });
@@ -108,10 +110,10 @@ export function DetailCells({ groups }: { groups: DetailGroup[] }) {
   return (
     <>
       {groups.map((group) => (
-        <group key={group.cells[0]?.near.uuid ?? group.far?.uuid}>
-          {group.cells.map((cell) => (
-            <primitive key={cell.near.uuid} object={cell.near} />
-          ))}
+        <group key={group.cells[0]?.near[0]?.uuid ?? group.far?.uuid}>
+          {group.cells.flatMap((cell) =>
+            cell.near.map((mesh) => <primitive key={mesh.uuid} object={mesh} />),
+          )}
           {group.far && <primitive object={group.far} />}
         </group>
       ))}

@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // Builds game-ready source files out of downloaded packs, before `pnpm assets` optimises them.
 //
-// Usage: pnpm assets:prepare
+// Usage: pnpm assets:prepare [rider|bike|nature]   (no argument builds everything)
 //
 // rider.v3.glb: the Universal Base Characters male body, dressed in a kurta and pajama cut from
 //   its own skin, with the Animation Library's riding clip retargeted onto its skeleton.
+// bike.v1.glb: the Vintage roadster cut into the game's moving parts and fitted to bike space.
+// nature-*.v1.glb and *-detail.v1.png: vegetation and ground detail (see nature.mjs).
 
 import { access, readdir, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
@@ -12,6 +14,7 @@ import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { prune } from "@gltf-transform/functions";
 import { Quaternion } from "three";
+import { prepareNature } from "./nature.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const SRC = join(ROOT, "assets-src");
@@ -1001,5 +1004,7 @@ async function prepareBike() {
   });
 }
 
-await prepareRider();
-await prepareBike();
+const only = process.argv[2];
+if (!only || only === "rider") await prepareRider();
+if (!only || only === "bike") await prepareBike();
+if (!only || only === "nature") await prepareNature(io, SRC);
