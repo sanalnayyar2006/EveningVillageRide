@@ -11,15 +11,30 @@ pnpm install
 pnpm dev        # http://localhost:3000
 ```
 
-| Script           | What it does            |
-| ---------------- | ----------------------- |
-| `pnpm dev`       | Development server      |
-| `pnpm build`     | Production build        |
-| `pnpm typecheck` | Strict TypeScript check |
-| `pnpm lint`      | ESLint                  |
-| `pnpm format`    | Prettier                |
+| Script                  | What it does                                               |
+| ----------------------- | ---------------------------------------------------------- |
+| `pnpm dev`              | Development server                                         |
+| `pnpm build`            | Production build                                           |
+| `pnpm typecheck`        | Strict TypeScript check                                    |
+| `pnpm lint`             | ESLint                                                     |
+| `pnpm format`           | Prettier                                                   |
+| `pnpm assets`           | Optimise raw assets                                        |
+| `pnpm assets:fetch`     | Download picked assets                                     |
+| `pnpm assets:sketchfab` | Download picked Sketchfab models (asks for your API token) |
+| `pnpm assets:prepare`   | Build the rider and bike models from the downloads         |
 
 A Husky pre-commit hook runs lint-staged and the type check.
+
+## Assets
+
+Anything the game draws can come from a file instead of code. Each item is a slot in [`src/game/assets/manifest.ts`](src/game/assets/manifest.ts); a slot with no file falls back to the procedural version.
+
+1. Put the raw download in `assets-src/models/` (glTF/GLB), `assets-src/textures/` (PNG/JPG) or `assets-src/env/` (HDR). This folder is not committed.
+2. Run `pnpm assets` (`--simplify` to also cut triangles). Optimised files land in `public/assets/`.
+3. Add one line for the slot in the manifest, with a version in the filename (`bike.v1.glb`).
+4. Record the source and licence in [`CREDITS.md`](CREDITS.md).
+
+Name the parts the game animates (for example `wheelFront`) in Blender, or map them with the entry's `nodes` field. Their pivots are kept as exported. A bike needs `frame`, `steer` (tilted back along the head tube), `wheelFront` (inside `steer`), `wheelRear`, `crank` (right arm pointing down) and `pedalL`/`pedalR` (inside `crank`), placed to match `BIKE_POINTS` in [`bikeGeometry.ts`](src/game/bike/bikeGeometry.ts); materials named `frame`, `chrome`, `tire` or `rubber` use the game's own, so the frame takes the wardrobe colour.
 
 ## Stack
 

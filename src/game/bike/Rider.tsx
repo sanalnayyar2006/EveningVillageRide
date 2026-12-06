@@ -5,26 +5,42 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { CylinderGeometry, Group, Mesh, SphereGeometry, Vector3, type Material } from "three";
 import { Merged } from "@/game/core/Merged";
 import { PhoneModel } from "@/game/photography/PhoneModel";
-import { PHOTO_CONFIG } from "@/game/photography/photoConfig";
 import { outfitById } from "@/game/unlocks/unlocks";
 import { useBikeStore } from "@/store/bikeStore";
 import { usePhotoStore } from "@/store/photoStore";
 import { useWardrobeStore } from "@/store/wardrobeStore";
 import { MAX_DT } from "@/game/core/frameOrder";
-import { damp, smoothstep } from "@/utils/math";
 import { placeBetween, solveTwoBone } from "@/utils/limbs";
 import { gripPosition, pedalPosition } from "./bikeGeometry";
 import { RIDER_MATERIALS as mat } from "./bikeMaterials";
+import {
+  ELBOW_POLE_LEFT,
+  ELBOW_POLE_RIGHT,
+  FOOT_LIFT,
+  FOOT_ON_GROUND,
+  HIDE_DISTANCE,
+  KNEE_POLE,
+  PELVIS,
+  PHONE_REACH,
+  phoneHandTarget,
+  riderPosture,
+  updatePosture,
+} from "./riderPose";
+import { SkinnedRider } from "./SkinnedRider";
+import { Topi } from "./Topi";
+import { ModelSlot } from "@/game/assets/ModelSlot";
+
+export { riderEye, riderPosture, STOPPED_TILT } from "./riderPose";
 
 const LIMB = new CylinderGeometry(1, 1, 1, 10);
 const JOINT = new SphereGeometry(1, 10, 8);
 
 /** Seated rider proportions in bike space, in metres. */
 const BODY = {
-  pelvis: new Vector3(0, 1.07, -0.25),
-  neck: new Vector3(0, 1.58, -0.08),
-  thigh: 0.45,
-  shin: 0.47,
+  pelvis: PELVIS,
+  neck: PELVIS.clone().add(new Vector3(0, 0.51, 0.17)),
+  thigh: 0.41,
+  shin: 0.43,
   upperArm: 0.29,
   forearm: 0.3,
 } as const;
@@ -37,63 +53,6 @@ const JOINTS = {
   torsoBottom: BODY.pelvis.clone().add(new Vector3(0, 0.08, 0)),
   torsoTop: BODY.neck.clone().add(new Vector3(0, -0.06, 0)),
 };
-
-// Directions the knees and elbows bend towards.
-const KNEE_POLE = new Vector3(0, 0.4, 1);
-const ELBOW_POLE_LEFT = new Vector3(0.7, -1, -0.4);
-const ELBOW_POLE_RIGHT = new Vector3(-0.7, -1, -0.4);
-
-/** Where the right hand goes to take the phone out, and where it holds it up to frame a shot. */
-const PHONE_REACH = {
-  pocket: new Vector3(-0.21, 1.0, -0.14),
-  hold: new Vector3(-0.09, 1.62, 0.3),
-  /** From the hand to the middle of the phone, which is held by its right edge. */
-  grip: new Vector3(0.06, 0.015, 0.012),
-};
-/** Hide the rider once the camera is this close (m) to their head, so it never ends up inside it. */
-const HIDE_DISTANCE = 0.9;
-
-/** Feet sit slightly above the pedal axle. */
-const FOOT_LIFT = 0.045;
-
-/**
- * How the body shifts (bike space, m) out of the saddle. Standing: up and over
- * the cranks. Stopped: forward off the saddle, astride the top tube.
- */
-const STANDING = new Vector3(0, 0.07, 0.12);
-const STOPPED = new Vector3(0, -0.13, 0.17);
-/** Side-to-side rock while standing on the pedals (m). */
-const STANDING_SWAY = 0.035;
-/** Climbs steeper than this (radians) get the rider out of the saddle. */
-const CLIMB_PITCH = 0.05;
-/** Pulling away below this speed (m/s) is done standing too. */
-const PULL_AWAY_SPEED = 1.8;
-/** Below this speed (m/s) the left foot comes off the pedal and down to the road. */
-const STOP_SPEED = 0.3;
-/** Where the left foot rests on the road, in bike space. */
-const FOOT_ON_GROUND = new Vector3(0.36, 0.05, 0.0);
-/** How far the stopped bike tilts onto that foot (radians). */
-export const STOPPED_TILT = 0.15;
-/** How quickly the rider settles into a new posture (per second). */
-const POSTURE_RATE = 4;
-
-/** Shared with BikeModel, which tilts the bike onto the rider's foot. 0..1 each. */
-export const riderPosture = { standing: 0, footDown: 0 };
-
-/**
- * The rider's eyes in bike space (heading not applied), following the body as
- * it slides off the saddle and the bike tilts onto the foot. Used by the phone camera.
- */
-export function riderEye(out: Vector3): Vector3 {
-  const { footDown } = riderPosture;
-  const tilt = STOPPED_TILT * footDown;
-  const height = PHOTO_CONFIG.eye.height + STOPPED.y * footDown;
-  return out.set(
-    height * Math.sin(tilt),
-    height * Math.cos(tilt),
-    PHOTO_CONFIG.eye.forward + STOPPED.z * footDown,
-  );
-}
 
 interface LimbStyle {
   upperRadius: number;
@@ -136,18 +95,8 @@ const end = new Vector3();
 const target = new Vector3();
 const grip = new Vector3();
 const headWorld = new Vector3();
-const bodyShift = new Vector3();
 const hip = new Vector3();
 const shoulder = new Vector3();
-const phoneTarget = new Vector3();
-
-/** Right-hand target for phone `raise` 0..1: handlebar → pocket → up in front of the face. */
-function phoneHandTarget(raise: number, handlebar: Vector3, shift: Vector3, out: Vector3): Vector3 {
-  const toPocket = smoothstep(0, 0.4, raise);
-  const toFace = smoothstep(0.4, 1, raise);
-  out.lerpVectors(handlebar, phoneTarget.copy(PHONE_REACH.pocket).add(shift), toPocket);
-  return out.lerp(phoneTarget.copy(PHONE_REACH.hold).add(shift), toFace);
-}
 
 /** Solve the IK for one limb and move its meshes into place. */
 function poseLimb(
@@ -170,22 +119,17 @@ function poseLimb(
   endMesh.position.copy(end);
 }
 
-/** The round Himachali cap: grey felt with an embroidered band, tipped back a little. */
-function Topi() {
+/** The rider: the skinned model when the asset manifest has one, else the procedural figure. */
+export function Rider() {
   return (
-    <group position={[0, 0.07, -0.01]} rotation-x={-0.12}>
-      <mesh castShadow material={mat.topi} position-y={0.02}>
-        <cylinderGeometry args={[0.098, 0.105, 0.075, 18]} />
-      </mesh>
-      <mesh castShadow material={mat.topiBand}>
-        <cylinderGeometry args={[0.107, 0.107, 0.032, 18, 1, true]} />
-      </mesh>
-    </group>
+    <ModelSlot slot="rider" fallback={<ProceduralRider />}>
+      {(model) => <SkinnedRider model={model} />}
+    </ModelSlot>
   );
 }
 
-/** A seated rider whose feet follow the pedals and hands follow the handlebar. */
-export function Rider() {
+/** A seated rider built from primitives, whose feet follow the pedals and hands the handlebar. */
+function ProceduralRider() {
   const outfit = outfitById(useWardrobeStore((s) => s.outfit));
   const group = useRef<Group>(null);
   const upperBody = useRef<Group>(null);
@@ -219,16 +163,8 @@ export function Rider() {
     const { crankAngle, steer, speed, pitch, pedaling } = useBikeStore.getState().telemetry;
     const { raise } = usePhotoStore.getState().rig;
 
-    // Out of the saddle to climb or pull away; foot down once stopped.
-    const climbing = pedaling && (pitch > CLIMB_PITCH || Math.abs(speed) < PULL_AWAY_SPEED);
-    const stopped = !pedaling && Math.abs(speed) < STOP_SPEED;
-    const settle = damp(POSTURE_RATE, dt);
-    riderPosture.standing += ((climbing ? 1 : 0) - riderPosture.standing) * settle;
-    riderPosture.footDown += ((stopped ? 1 : 0) - riderPosture.footDown) * settle;
-    const { standing, footDown } = riderPosture;
-    bodyShift.copy(STANDING).multiplyScalar(standing).addScaledVector(STOPPED, footDown);
-    // Rock towards whichever pedal is pushing down.
-    bodyShift.x += Math.cos(crankAngle) * STANDING_SWAY * standing;
+    const bodyShift = updatePosture(dt, { crankAngle, speed, pitch, pedaling });
+    const { footDown } = riderPosture;
     upperBody.current?.position.copy(bodyShift);
 
     pedalPosition(crankAngle, 1, target).y += FOOT_LIFT;
@@ -272,7 +208,7 @@ export function Rider() {
       <group ref={upperBody}>
         {/* Kurta: torso plus a hem that flares over the hips. */}
         <mesh ref={torso} geometry={LIMB} material={mat.kurta} />
-        <mesh material={mat.kurta} position={[0, 1.08, -0.22]}>
+        <mesh material={mat.kurta} position={[0, PELVIS.y + 0.01, PELVIS.z + 0.03]}>
           <cylinderGeometry args={[0.17, 0.23, 0.26, 14, 1, true]} />
         </mesh>
         <mesh

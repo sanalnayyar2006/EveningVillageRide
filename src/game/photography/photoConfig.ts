@@ -11,7 +11,7 @@ export const PHOTO_CONFIG = {
   stoppedSpeed: 0.05,
 
   /** Eye position relative to the bike, in bike space. */
-  eye: { height: 1.72, forward: 0.02 },
+  eye: { height: 1.67, forward: 0.02 },
   /** How far you can turn your head from the bike's heading. */
   yawLimit: 100 * DEG,
   pitchLimit: 60 * DEG,

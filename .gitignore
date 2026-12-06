@@ -10,3 +10,9 @@ docs/
 node_modules.nosync
 .next.nosync
 RULES/
+
+# Raw asset downloads (optimised copies live in public/assets)
+assets-src/
+
+# Local asset catalogue (open asset-catalogue/index.html in a browser)
+asset-catalogue/

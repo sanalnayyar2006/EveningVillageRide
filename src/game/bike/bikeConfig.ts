@@ -21,7 +21,7 @@ export const BIKE_CONFIG = {
   maxSteerFast: 0.16,
   steerResponse: 3.6,
   steerReturn: 5,
-  wheelbase: 1.06,
+  wheelbase: 1.07,
 
   maxLean: 0.36,
   leanResponse: 5,
